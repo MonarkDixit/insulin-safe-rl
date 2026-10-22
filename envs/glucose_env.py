@@ -49,6 +49,7 @@ class GlucoseCoreEnv(gymnasium.Env):
         patient_name: str,
         reward_name: str,
         config: Mapping[str, Any] | str | Path,
+        env_seed: int | None = None,
     ) -> None:
         super().__init__()
         self.patient_name = patient_name
@@ -90,7 +91,9 @@ class GlucoseCoreEnv(gymnasium.Env):
         self._episode_done = False
         self._seed = None
         self._last_obs = np.zeros(1, dtype=np.float32)
-        self._training_seed_rng = np.random.default_rng()
+        self.env_seed = env_seed
+        # None intentionally uses OS entropy and is therefore not reproducible.
+        self._training_seed_rng = np.random.default_rng(env_seed)
         self._eval_seeds = {int(value) for value in self.config["eval_seeds"]}
         self._used_training_seeds: set[int] = set()
 

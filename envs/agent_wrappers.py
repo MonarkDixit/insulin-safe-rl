@@ -8,12 +8,13 @@ from gymnasium import spaces
 
 
 class ActionScalingWrapper(gymnasium.ActionWrapper):
-    """Map an agent action in [-1, 1] to patient-specific insulin.
+    """Map an agent action in [-1, 1] around patient-specific basal insulin.
 
-    The physical upper bound is ``action_cap_multiplier`` times the patient's
-    basal rate reported by the core environment. The mapped rate is expressed
-    in U/min and is clipped to ``[0, cap]`` before the pump applies its own
-    rounding and hardware limits.
+    Actions from -1 to 0 map linearly from zero to the patient's basal rate.
+    Actions from 0 to 1 map linearly from basal to
+    ``action_cap_multiplier * basal``. Thus an action of zero delivers normal
+    basal insulin. The mapped U/min rate is clipped to ``[0, cap]`` before the
+    pump applies its own rounding and hardware limits.
     """
 
     def __init__(self, env: gymnasium.Env, action_cap_multiplier: float) -> None:
@@ -25,22 +26,28 @@ class ActionScalingWrapper(gymnasium.ActionWrapper):
             shape=(1,),
             dtype=np.float32,
         )
+        self.basal_u_per_min: float | None = None
         self.insulin_cap_u_per_min: float | None = None
 
     def reset(self, **kwargs: Any) -> tuple[np.ndarray, dict[str, Any]]:
         observation, info = self.env.reset(**kwargs)
+        self.basal_u_per_min = float(info["patient_basal_u_per_min"])
         self.insulin_cap_u_per_min = (
-            self.action_cap_multiplier
-            * float(info["patient_basal_u_per_min"])
+            self.action_cap_multiplier * self.basal_u_per_min
         )
         return observation, info
 
     def action(self, action: np.ndarray) -> np.ndarray:
-        if self.insulin_cap_u_per_min is None:
+        if self.basal_u_per_min is None or self.insulin_cap_u_per_min is None:
             raise RuntimeError("reset() must be called before step()")
         agent_action = float(np.asarray(action, dtype=np.float64).reshape(-1)[0])
         agent_action = float(np.clip(agent_action, -1.0, 1.0))
-        insulin = (agent_action + 1.0) * 0.5 * self.insulin_cap_u_per_min
+        if agent_action <= 0:
+            insulin = (agent_action + 1.0) * self.basal_u_per_min
+        else:
+            insulin = self.basal_u_per_min + agent_action * (
+                self.action_cap_multiplier - 1.0
+            ) * self.basal_u_per_min
         insulin = float(np.clip(insulin, 0.0, self.insulin_cap_u_per_min))
         return np.array([insulin], dtype=np.float32)
 

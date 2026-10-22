@@ -10,7 +10,7 @@ MDP (CMDP), decided after simglucose source investigation:
 - Observation (agent-facing): last 4 hours of CGM readings (80 values) and insulin delivered (80 values), plus time of day encoded as sin/cos
 - Action, two layers:
   - Core env: insulin rate in U/min, clipped only by Insulet pump limits (baselines use this)
-  - Agent wrapper: agent action mapped to [0, k x patient basal rate], k configurable (default 10); patient basal = u2ss * BW / 6000 U/min
+  - Agent wrapper: action a in [-1, 0] maps linearly from 0 to patient basal, and a in [0, 1] maps linearly from patient basal to k x basal; k is configurable (default 10), so a=-1 gives 0, a=0 gives basal, and a=1 gives k x basal; patient basal = u2ss * BW / 6000 U/min
 - Reward, cost and metrics use TRUE blood glucose, clamped to at least 1 mg/dL; observations use CGM
 - Rewards (selectable by name):
   - in_range: +1 if 70 <= BG <= 180, else 0
