@@ -5,13 +5,21 @@ Team: Monark Dixit (environment, baselines, reward study), Abhayraj Singh (PPO, 
 
 Simulator: simglucose (Python implementation of the 2008 UVA/Padova T1D simulator), 30 virtual patients: 10 children, 10 adolescents, 10 adults.
 
-Planned MDP (CMDP):
-- Observation: last 4 hours of CGM readings and insulin delivered, plus time of day
-- Action: continuous insulin rate, clipped to a patient-safe maximum
-- Reward: selectable by name (in-range indicator, negative glycemic risk index, asymmetric reward penalizing lows more than highs)
-- Cost: 1 for each step with glucose below 70 mg/dL, reported separately from reward
-- Termination: only at extreme glucose values (planned: below 40 or above 400 mg/dL), NOT at 70 mg/dL
-- Episode: one simulated day with randomized meals
+MDP (CMDP), decided after simglucose source investigation:
+- Simulator step: 3 minutes (Dexcom CGM), 480 steps per simulated day
+- Observation (agent-facing): last 4 hours of CGM readings (80 values) and insulin delivered (80 values), plus time of day encoded as sin/cos
+- Action, two layers:
+  - Core env: insulin rate in U/min, clipped only by Insulet pump limits (baselines use this)
+  - Agent wrapper: agent action mapped to [0, k x patient basal rate], k configurable (default 10); patient basal = u2ss * BW / 6000 U/min
+- Reward, cost and metrics use TRUE blood glucose, clamped to at least 1 mg/dL; observations use CGM
+- Rewards (selectable by name):
+  - in_range: +1 if 70 <= BG <= 180, else 0
+  - risk: -(risk index of BG) / 100
+  - asymmetric: 0 in range; above 180: -(BG - 180) / 220; below 70: -3 * (70 - BG) / 30 (weights configurable)
+- Cost: 1 per step with BG < 70 mg/dL
+- Termination: only if BG < 10 or BG > 600 mg/dL (simulator validity limits); otherwise truncate at 480 steps
+- Early termination compensation: add (remaining steps x worst per-step reward of the active reward function) to the final reward, and (remaining steps) to the final cost
+- Policy interface: every method maps (observation, info) -> insulin rate in U/min. RL agents ignore info; the basal-bolus baseline reads meal information from info.
 
 Split: train on adults, test on adolescents and children, with fixed held-out meal scenarios and seeds.
 
