@@ -27,6 +27,7 @@ htmlcov/
 
 # Jupyter
 .ipynb_checkpoints/
+notebooks/_*.py
 
 # IDE and OS files
 .vscode/

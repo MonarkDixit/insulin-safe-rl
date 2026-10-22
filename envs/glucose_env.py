@@ -90,6 +90,9 @@ class GlucoseCoreEnv(gymnasium.Env):
         self._episode_done = False
         self._seed = None
         self._last_obs = np.zeros(1, dtype=np.float32)
+        self._training_seed_rng = np.random.default_rng()
+        self._eval_seeds = {int(value) for value in self.config["eval_seeds"]}
+        self._used_training_seeds: set[int] = set()
 
     def reset(
         self,
@@ -99,11 +102,11 @@ class GlucoseCoreEnv(gymnasium.Env):
     ) -> tuple[np.ndarray, dict[str, Any]]:
         del options
         super().reset(seed=seed)
-        component_seed = (
-            int(seed)
-            if seed is not None
-            else int(self.np_random.integers(0, 2**31 - 1))
-        )
+        if seed is None:
+            component_seed = self._draw_training_seed()
+        else:
+            component_seed = int(seed)
+            self._used_training_seeds.add(component_seed)
         self._seed = component_seed
 
         patient = T1DPatient.withName(
@@ -154,6 +157,16 @@ class GlucoseCoreEnv(gymnasium.Env):
             patient_basal_u_per_min=patient_basal,
         )
         return self._last_obs.copy(), info
+
+    def _draw_training_seed(self) -> int:
+        excluded = self._eval_seeds | self._used_training_seeds
+        while True:
+            candidate = int(
+                self._training_seed_rng.integers(0, 2**31 - 1)
+            )
+            if candidate not in excluded:
+                self._used_training_seeds.add(candidate)
+                return candidate
 
     def step(
         self,
