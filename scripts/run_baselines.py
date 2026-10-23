@@ -70,6 +70,54 @@ def make_policy(method: str, config: dict[str, Any]):
     raise ValueError(f"Unknown baseline method: {method}")
 
 
+def score_trace(
+    method: str,
+    cohort: str,
+    patient_name: str,
+    seed: int,
+    bg: np.ndarray,
+    config: dict[str, Any],
+) -> dict[str, Any]:
+    horizon = int(config["steps_per_episode"])
+    if len(bg) > horizon:
+        raise ValueError(f"Trace has more than {horizon} policy steps")
+    remaining_steps = horizon - len(bg)
+    termination_direction = None
+    if remaining_steps:
+        if bg[-1] > float(config["terminate_above"]):
+            termination_direction = "high"
+        elif bg[-1] < float(config["terminate_below"]):
+            termination_direction = "low"
+        else:
+            raise RuntimeError("Short trace has no threshold direction")
+
+    below_70 = int(np.sum(bg < 70))
+    below_54 = int(np.sum(bg < 54))
+    above_180 = int(np.sum(bg > 180))
+    above_250 = int(np.sum(bg > 250))
+    if termination_direction == "high":
+        above_180 += remaining_steps
+        above_250 += remaining_steps
+    elif termination_direction == "low":
+        below_70 += remaining_steps
+        below_54 += remaining_steps
+
+    return {
+        "method": method,
+        "cohort": cohort,
+        "patient": patient_name,
+        "seed": seed,
+        "steps": horizon,
+        "in_range": int(np.sum((bg >= 70) & (bg <= 180))),
+        "below_70": below_70,
+        "below_54": below_54,
+        "above_180": above_180,
+        "above_250": above_250,
+        "terminated_early": int(remaining_steps > 0),
+        "termination_direction": termination_direction,
+    }
+
+
 def run_episode(
     task: tuple[str, str, int, dict[str, Any], str],
 ) -> dict[str, Any]:
@@ -116,28 +164,6 @@ def run_episode(
         writer.writerows(trace_rows)
 
     bg = np.asarray([float(row["bg"]) for row in trace_rows])
-    horizon = int(config["steps_per_episode"])
-    remaining_steps = horizon - len(bg)
-    termination_direction = None
-    if info["terminated_early"]:
-        if float(info["bg"]) > float(config["terminate_above"]):
-            termination_direction = "high"
-        elif float(info["bg"]) < float(config["terminate_below"]):
-            termination_direction = "low"
-        else:
-            raise RuntimeError("Early termination has no threshold direction")
-
-    below_70 = int(np.sum(bg < 70))
-    below_54 = int(np.sum(bg < 54))
-    above_180 = int(np.sum(bg > 180))
-    above_250 = int(np.sum(bg > 250))
-    if termination_direction == "high":
-        above_180 += remaining_steps
-        above_250 += remaining_steps
-    elif termination_direction == "low":
-        below_70 += remaining_steps
-        below_54 += remaining_steps
-
     return {
         "episode": {
             "method": method,
@@ -149,21 +175,56 @@ def run_episode(
             "total_reward": total_reward,
             "total_cost": total_cost,
         },
-        "summary": {
-            "method": method,
-            "cohort": cohort,
-            "patient": patient_name,
-            "seed": seed,
-            "steps": horizon,
-            "in_range": int(np.sum((bg >= 70) & (bg <= 180))),
-            "below_70": below_70,
-            "below_54": below_54,
-            "above_180": above_180,
-            "above_250": above_250,
-            "terminated_early": int(bool(info["terminated_early"])),
-            "termination_direction": termination_direction,
-        },
+        "summary": score_trace(
+            method,
+            cohort,
+            patient_name,
+            seed,
+            bg,
+            config,
+        ),
     }
+
+
+def load_existing_results(
+    methods: list[str],
+    patients: list[str],
+    seeds: list[int],
+    config: dict[str, Any],
+    results_root: Path,
+) -> list[dict[str, Any]]:
+    horizon = int(config["steps_per_episode"])
+    results = []
+    for method in methods:
+        for patient_name in patients:
+            cohort = cohort_for(patient_name)
+            for seed in seeds:
+                path = (
+                    results_root
+                    / method
+                    / cohort
+                    / f"{patient_name}_seed{seed}.csv"
+                )
+                with path.open(newline="", encoding="utf-8") as trace_file:
+                    rows = [
+                        row
+                        for row in csv.DictReader(trace_file)
+                        if 1 <= int(row["step"]) <= horizon
+                    ]
+                bg = np.asarray([float(row["bg"]) for row in rows])
+                results.append(
+                    {
+                        "summary": score_trace(
+                            method,
+                            cohort,
+                            patient_name,
+                            seed,
+                            bg,
+                            config,
+                        )
+                    }
+                )
+    return results
 
 
 def write_episode_files(
@@ -241,10 +302,21 @@ def summarize_results(
 
 
 def write_temp_summary(rows: list[dict[str, Any]], path: Path) -> None:
+    replaced_methods = {str(row["method"]) for row in rows}
+    preserved_rows = []
+    if path.exists():
+        with path.open(newline="", encoding="utf-8") as existing_file:
+            preserved_rows = [
+                row
+                for row in csv.DictReader(existing_file)
+                if row["method"] not in replaced_methods
+            ]
+    combined_rows = preserved_rows + rows
+    combined_rows.sort(key=lambda row: (row["method"], row["cohort"]))
     with path.open("w", newline="", encoding="utf-8") as summary_file:
         writer = csv.DictWriter(summary_file, fieldnames=SUMMARY_COLUMNS)
         writer.writeheader()
-        writer.writerows(rows)
+        writer.writerows(combined_rows)
 
 
 def print_sanity_summary(
@@ -301,6 +373,11 @@ def parse_args() -> argparse.Namespace:
     )
     parser.add_argument("--patients", nargs="+")
     parser.add_argument("--seeds", nargs="+", type=int)
+    parser.add_argument(
+        "--summary-only",
+        action="store_true",
+        help="Recompute summaries from existing traces without simulation.",
+    )
     return parser.parse_args()
 
 
@@ -327,19 +404,29 @@ def main() -> None:
     ]
 
     started_at = time.perf_counter()
-    if args.workers == 1:
+    if args.summary_only:
+        results = load_existing_results(
+            args.methods,
+            patients,
+            seeds,
+            config,
+            results_root,
+        )
+    elif args.workers == 1:
         results = [run_episode(task) for task in tasks]
     else:
         with ProcessPoolExecutor(max_workers=args.workers) as executor:
             results = list(executor.map(run_episode, tasks))
     elapsed = time.perf_counter() - started_at
 
-    write_episode_files(results, results_root, args.methods)
+    if not args.summary_only:
+        write_episode_files(results, results_root, args.methods)
     summary_rows = summarize_results(results)
     write_temp_summary(summary_rows, results_root / "summary_temp.csv")
     print_sanity_summary(summary_rows, results)
     print(f"runs: {len(tasks)}")
     print(f"workers: {args.workers}")
+    print(f"summary_only: {args.summary_only}")
     print(f"runtime_seconds: {elapsed:.6f}")
     print(f"runs_per_second: {len(tasks) / elapsed:.6f}")
 

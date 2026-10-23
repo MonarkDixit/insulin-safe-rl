@@ -20,8 +20,8 @@ from baselines.pid import PIDPolicy
 
 TRAINING_SEEDS = (11, 22, 33)
 KP_VALUES = (0.015, 0.02, 0.025)
-KI_VALUES = (0.000025, 0.00005, 0.000075)
-KD_VALUES = (0.0, 0.5, 2.0)
+KI_VALUES = (0.000075, 0.0001, 0.00015)
+KD_VALUES = (2.0, 4.0, 8.0)
 
 
 def evaluate_episode(
@@ -145,6 +145,10 @@ def main() -> None:
     print(
         "best_at_ki_edge: "
         f"{best[1] in (min(KI_VALUES), max(KI_VALUES))}"
+    )
+    print(
+        "best_at_kd_edge: "
+        f"{best[2] in (min(KD_VALUES), max(KD_VALUES))}"
     )
     print(f"training seeds: {list(TRAINING_SEEDS)}")
     print(f"combinations: {len(combinations)}")
