@@ -20,6 +20,13 @@ reward:
 
 action_cap_multiplier: 10
 
+# PID gains locked 2026-10-23 after three tuning passes on training seeds only.
+pid:
+  target: 140
+  kp: 0.015
+  ki: 0.00015
+  kd: 4
+
 patients:
   train:
     - adult#001
