@@ -18,17 +18,19 @@ MDP (CMDP), decided after simglucose source investigation:
   - asymmetric: 0 in range; above 180: -(BG - 180) / 220; below 70: -3 * (70 - BG) / 30 (weights configurable)
 - Cost: 1 per step with BG < 70 mg/dL
 - Termination: only if BG < 10 or BG > 600 mg/dL (simulator validity limits); otherwise truncate at 480 steps
-- Early termination compensation: add (remaining steps x worst per-step reward of the active reward function) to the final reward, and (remaining steps) to the final cost
+- Early termination compensation is direction-aware: low termination adds remaining_steps to cost and remaining_steps x reward(bg_clamp_min) to reward; high termination adds no cost and remaining_steps x reward(terminate_above) to reward
 - Policy interface: every method maps (observation, info) -> insulin rate in U/min. RL agents ignore info; the basal-bolus baseline reads meal information from info.
 
 Split: train on adults, test on adolescents and children, with fixed held-out meal scenarios and seeds.
+Eval seeds 1001-1020 are never used for training, tuning, or model selection.
 
 Baselines: simglucose's basal-bolus controller and a tuned PID controller.
 
 Shared interfaces (do not change without team agreement):
-1. Environment factory: build env from (patient name, seed, reward name)
-2. Policy interface: every method maps observation -> insulin dose
-3. Results format: every evaluation writes the same table columns and trace files to results/
+1. Environment factories: make_core_env / make_agent_env(patient_name, reward_name, config=None, env_seed=None). Evaluation always calls reset(seed=<eval seed>). Each parallel training env needs a distinct env_seed.
+2. Policy interface: (observation, info) -> insulin U/min on the core env; RL agents act through make_agent_env with actions in [-1, 1].
+3. Results format: traces at results/<method>/<cohort>/<patient>_seed<seed>.csv with columns step, time, bg, cgm, insulin, meal, reward, cost (steps 1-480, no reset row); results/<method>/episodes.csv with method, cohort, patient, seed, length, terminated_early, total_reward, total_cost.
+4. Scoring: metrics over steps 1-480; early-terminated days padded in the direction of termination; confidence intervals across patient means (n = 10 per cohort).
 
 Libraries: Python 3.10, simglucose, gymnasium, stable-baselines3, omnisafe, safety-gymnasium, d3rlpy, torch (CPU), pandas, numpy, matplotlib, wandb.
 
