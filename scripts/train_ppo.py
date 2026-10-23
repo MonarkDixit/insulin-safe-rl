@@ -9,6 +9,7 @@ from pathlib import Path
 from typing import Any
 
 import numpy as np
+import torch
 import yaml
 from stable_baselines3 import PPO
 from stable_baselines3.common.callbacks import BaseCallback
@@ -124,6 +125,12 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--gamma", type=float, default=0.99)
     parser.add_argument("--gae-lambda", type=float, default=0.95)
     parser.add_argument("--ent-coef", type=float, default=0.0)
+    parser.add_argument("--log-std-init", type=float, default=0.0)
+    parser.add_argument(
+        "--torch-threads",
+        type=int,
+        help="Set main-process PyTorch threads (default: leave unchanged).",
+    )
     parser.add_argument("--no-wandb", action="store_true")
     return parser.parse_args()
 
@@ -141,6 +148,10 @@ def git_commit_hash() -> str:
 
 def main() -> None:
     args = parse_args()
+    if args.torch_threads is not None:
+        if args.torch_threads < 1:
+            raise ValueError("--torch-threads must be at least 1")
+        torch.set_num_threads(args.torch_threads)
     config = load_config()
     patients = args.patients or list(config["patients"]["train"])
     known_patients = set(config["patients"]["train"] + config["patients"]["test"])
@@ -218,6 +229,7 @@ def main() -> None:
             gamma=args.gamma,
             gae_lambda=args.gae_lambda,
             ent_coef=args.ent_coef,
+            policy_kwargs={"log_std_init": args.log_std_init},
             seed=args.run_seed,
             device="cpu",
             verbose=1,
