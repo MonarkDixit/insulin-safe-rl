@@ -23,8 +23,8 @@ action_cap_multiplier: 10
 pid:
   target: 140
   kp: 0.02
-  ki: 5e-05
-  kd: 0
+  ki: 7.5e-05
+  kd: 2
 
 patients:
   train:

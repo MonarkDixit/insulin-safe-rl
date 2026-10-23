@@ -19,9 +19,9 @@ from baselines.pid import PIDPolicy
 
 
 TRAINING_SEEDS = (11, 22, 33)
-KP_VALUES = (0.005, 0.01, 0.02, 0.03)
-KI_VALUES = (0.0, 0.00005)
-KD_VALUES = (0.0, 0.02)
+KP_VALUES = (0.015, 0.02, 0.025)
+KI_VALUES = (0.000025, 0.00005, 0.000075)
+KD_VALUES = (0.0, 0.5, 2.0)
 
 
 def evaluate_episode(
@@ -137,6 +137,14 @@ def main() -> None:
     print(
         f"BEST: Kp={best[0]:g}, Ki={best[1]:g}, Kd={best[2]:g}, "
         f"mean_TIR={best[3]:.6f}%, mean_below70={best[4]:.6f}%"
+    )
+    print(
+        "best_at_kp_edge: "
+        f"{best[0] in (min(KP_VALUES), max(KP_VALUES))}"
+    )
+    print(
+        "best_at_ki_edge: "
+        f"{best[1] in (min(KI_VALUES), max(KI_VALUES))}"
     )
     print(f"training seeds: {list(TRAINING_SEEDS)}")
     print(f"combinations: {len(combinations)}")

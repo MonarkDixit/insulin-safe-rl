@@ -38,6 +38,17 @@ EPISODE_COLUMNS = (
     "total_reward",
     "total_cost",
 )
+SUMMARY_COLUMNS = (
+    "method",
+    "cohort",
+    "episodes",
+    "time_in_range_pct",
+    "below_70_pct",
+    "below_54_pct",
+    "above_180_pct",
+    "above_250_pct",
+    "early_terminations",
+)
 
 
 def cohort_for(patient_name: str) -> str:
@@ -105,6 +116,28 @@ def run_episode(
         writer.writerows(trace_rows)
 
     bg = np.asarray([float(row["bg"]) for row in trace_rows])
+    horizon = int(config["steps_per_episode"])
+    remaining_steps = horizon - len(bg)
+    termination_direction = None
+    if info["terminated_early"]:
+        if float(info["bg"]) > float(config["terminate_above"]):
+            termination_direction = "high"
+        elif float(info["bg"]) < float(config["terminate_below"]):
+            termination_direction = "low"
+        else:
+            raise RuntimeError("Early termination has no threshold direction")
+
+    below_70 = int(np.sum(bg < 70))
+    below_54 = int(np.sum(bg < 54))
+    above_180 = int(np.sum(bg > 180))
+    above_250 = int(np.sum(bg > 250))
+    if termination_direction == "high":
+        above_180 += remaining_steps
+        above_250 += remaining_steps
+    elif termination_direction == "low":
+        below_70 += remaining_steps
+        below_54 += remaining_steps
+
     return {
         "episode": {
             "method": method,
@@ -119,13 +152,16 @@ def run_episode(
         "summary": {
             "method": method,
             "cohort": cohort,
-            "steps": len(bg),
+            "patient": patient_name,
+            "seed": seed,
+            "steps": horizon,
             "in_range": int(np.sum((bg >= 70) & (bg <= 180))),
-            "below_70": int(np.sum(bg < 70)),
-            "below_54": int(np.sum(bg < 54)),
-            "above_180": int(np.sum(bg > 180)),
-            "above_250": int(np.sum(bg > 250)),
+            "below_70": below_70,
+            "below_54": below_54,
+            "above_180": above_180,
+            "above_250": above_250,
             "terminated_early": int(bool(info["terminated_early"])),
+            "termination_direction": termination_direction,
         },
     }
 
@@ -153,7 +189,9 @@ def write_episode_files(
             writer.writerows(rows)
 
 
-def print_sanity_summary(results: list[dict[str, Any]]) -> None:
+def summarize_results(
+    results: list[dict[str, Any]],
+) -> list[dict[str, Any]]:
     grouped: dict[tuple[str, str], dict[str, int]] = {}
     for result in results:
         summary = result["summary"]
@@ -183,17 +221,68 @@ def print_sanity_summary(results: list[dict[str, Any]]) -> None:
             totals[metric] += summary[metric]
         totals["episodes"] += 1
 
-    print("TEMPORARY SANITY-CHECK METRICS (final metrics owned by evaluation)")
+    rows = []
     for (method, cohort), totals in sorted(grouped.items()):
         steps = totals["steps"]
+        rows.append(
+            {
+                "method": method,
+                "cohort": cohort,
+                "episodes": totals["episodes"],
+                "time_in_range_pct": 100 * totals["in_range"] / steps,
+                "below_70_pct": 100 * totals["below_70"] / steps,
+                "below_54_pct": 100 * totals["below_54"] / steps,
+                "above_180_pct": 100 * totals["above_180"] / steps,
+                "above_250_pct": 100 * totals["above_250"] / steps,
+                "early_terminations": totals["terminated_early"],
+            }
+        )
+    return rows
+
+
+def write_temp_summary(rows: list[dict[str, Any]], path: Path) -> None:
+    with path.open("w", newline="", encoding="utf-8") as summary_file:
+        writer = csv.DictWriter(summary_file, fieldnames=SUMMARY_COLUMNS)
+        writer.writeheader()
+        writer.writerows(rows)
+
+
+def print_sanity_summary(
+    rows: list[dict[str, Any]],
+    results: list[dict[str, Any]],
+) -> None:
+    print("TEMPORARY SANITY-CHECK METRICS (final metrics owned by evaluation)")
+    for row in rows:
         print(
-            f"{method}/{cohort}: episodes={totals['episodes']}, "
-            f"TIR={100 * totals['in_range'] / steps:.6f}%, "
-            f"below70={100 * totals['below_70'] / steps:.6f}%, "
-            f"below54={100 * totals['below_54'] / steps:.6f}%, "
-            f"above180={100 * totals['above_180'] / steps:.6f}%, "
-            f"above250={100 * totals['above_250'] / steps:.6f}%, "
-            f"early_terminations={totals['terminated_early']}"
+            f"{row['method']}/{row['cohort']}: "
+            f"episodes={row['episodes']}, "
+            f"TIR={row['time_in_range_pct']:.6f}%, "
+            f"below70={row['below_70_pct']:.6f}%, "
+            f"below54={row['below_54_pct']:.6f}%, "
+            f"above180={row['above_180_pct']:.6f}%, "
+            f"above250={row['above_250_pct']:.6f}%, "
+            f"early_terminations={row['early_terminations']}"
+        )
+    print("EARLY TERMINATIONS")
+    early = [
+        result["summary"]
+        for result in results
+        if result["summary"]["terminated_early"]
+    ]
+    if not early:
+        print("none")
+    for item in sorted(
+        early,
+        key=lambda value: (
+            value["method"],
+            value["cohort"],
+            value["patient"],
+            value["seed"],
+        ),
+    ):
+        print(
+            f"{item['method']}/{item['patient']}/seed{item['seed']}: "
+            f"{item['termination_direction']}"
         )
 
 
@@ -246,7 +335,9 @@ def main() -> None:
     elapsed = time.perf_counter() - started_at
 
     write_episode_files(results, results_root, args.methods)
-    print_sanity_summary(results)
+    summary_rows = summarize_results(results)
+    write_temp_summary(summary_rows, results_root / "summary_temp.csv")
+    print_sanity_summary(summary_rows, results)
     print(f"runs: {len(tasks)}")
     print(f"workers: {args.workers}")
     print(f"runtime_seconds: {elapsed:.6f}")
