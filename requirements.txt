@@ -10,7 +10,9 @@ scipy==1.15.3
 matplotlib==3.10.9
 torch==2.14.1+cpu; sys_platform == "win32"
 torch==2.14.1; sys_platform == "darwin"
+torch==2.14.1+cpu; sys_platform == "linux"
 stable-baselines3==2.9.0
 d3rlpy==2.8.1
+PyYAML==6.0.3
 wandb==0.31.0
 setuptools==78.1.0
