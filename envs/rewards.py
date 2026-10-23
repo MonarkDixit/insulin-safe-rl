@@ -98,42 +98,25 @@ def compute_cost(bg: float, config: Mapping[str, Any]) -> float:
     )
 
 
-def _in_range_worst(config: Mapping[str, Any]) -> float:
-    del config
-    return 0.0
+def termination_per_step(
+    name: str,
+    direction: str,
+    config: Mapping[str, Any],
+) -> float:
+    """Return the reward used to pad an early termination.
 
-
-def _risk_worst(config: Mapping[str, Any]) -> float:
-    low = float(config["bg_clamp_min"])
-    high = float(config["terminate_above"])
-    return min(
-        risk(low, bg_clamp_min=low),
-        risk(high, bg_clamp_min=low),
-    )
-
-
-def _asymmetric_worst(config: Mapping[str, Any]) -> float:
-    low = float(config["bg_clamp_min"])
-    high = float(config["terminate_above"])
-    kwargs = {
-        "range_low": config["range_low"],
-        "range_high": config["range_high"],
-        "bg_clamp_min": low,
-        **config["reward"]["asymmetric"],
-    }
-    return min(asymmetric(low, **kwargs), asymmetric(high, **kwargs))
-
-
-WORST_REWARD_REGISTRY: dict[str, Callable[[Mapping[str, Any]], float]] = {
-    "in_range": _in_range_worst,
-    "risk": _risk_worst,
-    "asymmetric": _asymmetric_worst,
-}
-
-
-def worst_per_step(name: str, config: Mapping[str, Any]) -> float:
-    """Return the worst reward over clamped BG in [1, 600] mg/dL."""
-    if name not in WORST_REWARD_REGISTRY:
-        available = ", ".join(sorted(WORST_REWARD_REGISTRY))
-        raise ValueError(f"Unknown reward {name!r}; choose one of: {available}")
-    return WORST_REWARD_REGISTRY[name](config)
+    Low terminations use the configured minimum clamped BG. High terminations
+    use the upper simulator-validity threshold. This preserves the severity
+    and direction of the terminal state instead of applying a global worst
+    reward to both directions.
+    """
+    if direction == "low":
+        boundary_bg = float(config["bg_clamp_min"])
+    elif direction == "high":
+        boundary_bg = float(config["terminate_above"])
+    else:
+        raise ValueError(
+            f"Unknown termination direction {direction!r}; "
+            "choose 'low' or 'high'"
+        )
+    return compute_reward(name, boundary_bg, config)

@@ -33,6 +33,17 @@ python3.10 -m venv .venv
 The macOS marker in `requirements.txt` installs the matching PyTorch version
 from PyPI. macOS PyTorch wheels do not use the Windows `+cpu` version suffix.
 
+### Linux
+
+```bash
+python3.10 -m venv .venv
+./.venv/bin/python -m pip install simglucose==0.2.11
+./.venv/bin/python -m pip install -r requirements.txt
+```
+
+The Linux marker in `requirements.txt` installs the `+cpu` PyTorch wheel from
+the official CPU wheel index.
+
 ## OmniSafe environment
 
 simglucose must be installed without dependencies in this environment so that
@@ -53,6 +64,16 @@ python3.10 -m venv .venv-safe
 ./.venv-safe/bin/python -m pip install -r requirements-safe.txt
 ./.venv-safe/bin/python -m pip install simglucose==0.2.11 --no-deps
 ```
+
+### Linux
+
+```bash
+python3.10 -m venv .venv-safe
+./.venv-safe/bin/python -m pip install -r requirements-safe.txt
+./.venv-safe/bin/python -m pip install simglucose==0.2.11 --no-deps
+```
+
+The safe environment uses its pinned CPU-only PyTorch installation on Linux.
 
 The safe environment's installed PyTorch reports no CUDA runtime and therefore
 runs on the CPU.

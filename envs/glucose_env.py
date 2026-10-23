@@ -14,7 +14,7 @@ import numpy as np
 from gymnasium import spaces
 
 from envs.config import load_config
-from envs.rewards import compute_cost, compute_reward, worst_per_step
+from envs.rewards import compute_cost, compute_reward, termination_per_step
 
 
 # Gym prints this notice directly to stderr while simglucose is imported.
@@ -153,6 +153,7 @@ class GlucoseCoreEnv(gymnasium.Env):
             insulin_delivered=0.0,
             cost_value=0.0,
             terminated_early=False,
+            termination_direction=None,
         )
         info.update(
             seed=component_seed,
@@ -193,10 +194,12 @@ class GlucoseCoreEnv(gymnasium.Env):
         reward = compute_reward(self.reward_name, bg_clamped, self.config)
         step_cost = compute_cost(bg_clamped, self.config)
 
-        terminated = bool(
-            bg_raw < float(self.config["terminate_below"])
-            or bg_raw > float(self.config["terminate_above"])
-        )
+        termination_direction = None
+        if bg_raw < float(self.config["terminate_below"]):
+            termination_direction = "low"
+        elif bg_raw > float(self.config["terminate_above"]):
+            termination_direction = "high"
+        terminated = termination_direction is not None
         truncated = bool(
             not terminated
             and self._step_count >= int(self.config["steps_per_episode"])
@@ -206,12 +209,14 @@ class GlucoseCoreEnv(gymnasium.Env):
             0,
         )
         terminated_early = terminated and remaining_steps > 0
-        if terminated_early:
-            reward += remaining_steps * worst_per_step(
+        if terminated_early and termination_direction is not None:
+            reward += remaining_steps * termination_per_step(
                 self.reward_name,
+                termination_direction,
                 self.config,
             )
-            step_cost += remaining_steps
+            if termination_direction == "low":
+                step_cost += remaining_steps
 
         self._episode_done = terminated or truncated
         self._last_obs = np.array([internal_obs.CGM], dtype=np.float32)
@@ -221,6 +226,7 @@ class GlucoseCoreEnv(gymnasium.Env):
             insulin_delivered=insulin_delivered,
             cost_value=step_cost,
             terminated_early=terminated_early,
+            termination_direction=termination_direction,
         )
         return (
             self._last_obs.copy(),
@@ -237,6 +243,7 @@ class GlucoseCoreEnv(gymnasium.Env):
         insulin_delivered: float,
         cost_value: float,
         terminated_early: bool,
+        termination_direction: str | None,
     ) -> dict[str, Any]:
         bg_raw = float(internal_info["bg"])
         bg_clamped = max(bg_raw, float(self.config["bg_clamp_min"]))
@@ -256,6 +263,7 @@ class GlucoseCoreEnv(gymnasium.Env):
             "hbgi": float(hbgi),
             "risk": float(risk_value),
             "terminated_early": bool(terminated_early),
+            "termination_direction": termination_direction,
         }
 
     def _preview_actual_meal_schedule(
