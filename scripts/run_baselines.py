@@ -1,5 +1,6 @@
 import argparse
 import csv
+import hashlib
 import os
 import sys
 import time
@@ -8,6 +9,7 @@ from pathlib import Path
 from typing import Any
 
 import numpy as np
+import torch
 import yaml
 from stable_baselines3 import PPO
 from stable_baselines3.common.vec_env import DummyVecEnv, VecNormalize
@@ -212,6 +214,7 @@ def run_ppo_episode(
         str,
         str,
         str,
+        bool,
     ],
 ) -> dict[str, Any]:
     (
@@ -222,6 +225,7 @@ def run_ppo_episode(
         results_root_text,
         run_dir_text,
         reward_name,
+        stochastic,
     ) = task
     cohort = cohort_for(patient_name)
     run_dir = Path(run_dir_text)
@@ -250,12 +254,23 @@ def run_ppo_episode(
     total_reward = 0.0
     total_cost = 0.0
     try:
+        stochastic_seed = int.from_bytes(
+            hashlib.sha256(
+                f"{patient_name}:{seed}".encode("utf-8")
+            ).digest()[:4],
+            byteorder="little",
+        )
+        np.random.seed(stochastic_seed)
+        torch.manual_seed(stochastic_seed)
         vec_env.seed(seed)
         observation = vec_env.reset()
         done = np.array([False])
         final_info: dict[str, Any] | None = None
         while not bool(done[0]):
-            action, _ = model.predict(observation, deterministic=True)
+            action, _ = model.predict(
+                observation,
+                deterministic=not stochastic,
+            )
             observation, reward, done, infos = vec_env.step(action)
             info = infos[0]
             final_info = info
@@ -510,6 +525,14 @@ def parse_args() -> argparse.Namespace:
         help="Results method name for PPO (defaults to the run directory name).",
     )
     parser.add_argument(
+        "--stochastic",
+        action="store_true",
+        help=(
+            "Sample PPO actions reproducibly and write to a _stochastic "
+            "diagnostic result set."
+        ),
+    )
+    parser.add_argument(
         "--cohorts",
         nargs="+",
         choices=("adult", "adolescent", "child"),
@@ -536,8 +559,13 @@ def main() -> None:
             run_metadata = yaml.safe_load(run_file)
         config = run_metadata["project_config"]
         reward_name = str(run_metadata["cli_args"]["reward"])
-        methods = [args.method_name or run_dir.name]
+        method = args.method_name or run_dir.name
+        if args.stochastic:
+            method = f"{method}_stochastic"
+        methods = [method]
     else:
+        if args.stochastic:
+            raise ValueError("--stochastic requires --ppo-run")
         if args.method_name:
             raise ValueError("--method-name requires --ppo-run")
         methods = args.methods
@@ -585,6 +613,7 @@ def main() -> None:
                 str(results_root),
                 str(run_dir),
                 reward_name,
+                args.stochastic,
             )
             for patient in patients
             for seed in seeds
@@ -611,6 +640,8 @@ def main() -> None:
         write_episode_files(results, results_root, methods)
     summary_rows = summarize_results(results)
     write_temp_summary(summary_rows, results_root / "summary_temp.csv")
+    if args.stochastic:
+        print("DIAGNOSTIC ONLY: stochastic policy")
     print_sanity_summary(summary_rows, results)
     print(f"runs: {len(tasks)}")
     print(f"workers: {args.workers}")

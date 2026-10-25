@@ -73,6 +73,7 @@ class EpisodeStatsCallback(BaseCallback):
         self.wandb_run = wandb_run
         self.recent: deque[dict[str, Any]] = deque(maxlen=window_size)
         self.latest_means: dict[str, float] = {}
+        self.latest_policy_std = float("nan")
 
     def _on_step(self) -> bool:
         completed = [
@@ -88,13 +89,17 @@ class EpisodeStatsCallback(BaseCallback):
             field: float(np.mean([float(item[field]) for item in self.recent]))
             for field in EPISODE_STAT_FIELDS
         }
+        self.latest_policy_std = float(
+            torch.exp(self.model.policy.log_std.detach()).mean().cpu().item()
+        )
         rendered = ", ".join(
             f"{field}={value:.6f}"
             for field, value in self.latest_means.items()
         )
         print(
             f"episode_stats timesteps={self.num_timesteps} "
-            f"window={len(self.recent)} {rendered}",
+            f"window={len(self.recent)} {rendered}, "
+            f"policy_action_std={self.latest_policy_std:.6f}",
             flush=True,
         )
         if self.wandb_run is not None:
@@ -102,6 +107,9 @@ class EpisodeStatsCallback(BaseCallback):
                 {
                     f"episode_stats/{field}": value
                     for field, value in self.latest_means.items()
+                }
+                | {
+                    "policy/action_std": self.latest_policy_std,
                 },
                 step=self.num_timesteps,
             )
@@ -125,11 +133,21 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--gamma", type=float, default=0.99)
     parser.add_argument("--gae-lambda", type=float, default=0.95)
     parser.add_argument("--ent-coef", type=float, default=0.0)
-    parser.add_argument("--log-std-init", type=float, default=0.0)
+    parser.add_argument(
+        "--log-std-init",
+        type=float,
+        default=-1.0,
+        help=(
+            "Initial policy log standard deviation (default: -1.0). The "
+            "lopsided action mapping makes std=1.0 deliver several times "
+            "basal on average and caused crash-heavy early training."
+        ),
+    )
     parser.add_argument(
         "--torch-threads",
         type=int,
-        help="Set main-process PyTorch threads (default: leave unchanged).",
+        default=1,
+        help="Main-process PyTorch threads (default: 1 for repeatable CPU runs).",
     )
     parser.add_argument("--no-wandb", action="store_true")
     return parser.parse_args()
@@ -251,6 +269,9 @@ def main() -> None:
             f"{model.num_timesteps / elapsed:.6f}"
         )
         print(f"final_episode_stats: {callback.latest_means}")
+        print(f"final_policy_action_std: {callback.latest_policy_std:.12f}")
+        if wandb_run is not None:
+            print(f"wandb_run_url: {wandb_run.url}")
         print("saved_files:")
         for path in sorted(run_dir.iterdir()):
             print(f"  {path.relative_to(PROJECT_ROOT)}")
