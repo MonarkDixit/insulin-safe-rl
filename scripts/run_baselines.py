@@ -1,5 +1,6 @@
 import argparse
 import csv
+import hashlib
 import os
 import sys
 import time
@@ -8,12 +9,16 @@ from pathlib import Path
 from typing import Any
 
 import numpy as np
+import torch
+import yaml
+from stable_baselines3 import PPO
+from stable_baselines3.common.vec_env import DummyVecEnv, VecNormalize
 
 
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(PROJECT_ROOT))
 
-from envs import make_core_env
+from envs import make_agent_env, make_core_env
 from envs.config import load_config
 from baselines import BasalBolusPolicy, PIDPolicy
 
@@ -172,6 +177,144 @@ def run_episode(
             "seed": seed,
             "length": len(trace_rows),
             "terminated_early": bool(info["terminated_early"]),
+            "total_reward": total_reward,
+            "total_cost": total_cost,
+        },
+        "summary": score_trace(
+            method,
+            cohort,
+            patient_name,
+            seed,
+            bg,
+            config,
+        ),
+    }
+
+
+def resolve_ppo_run(run_text: str) -> Path:
+    """Resolve a run name or a repository-relative/absolute run directory."""
+    supplied = Path(run_text)
+    candidates = (
+        [supplied]
+        if supplied.is_absolute()
+        else [PROJECT_ROOT / supplied, PROJECT_ROOT / "runs" / supplied]
+    )
+    for candidate in candidates:
+        if candidate.is_dir():
+            return candidate.resolve()
+    raise FileNotFoundError(f"PPO run directory not found: {run_text}")
+
+
+def run_ppo_episode(
+    task: tuple[
+        str,
+        str,
+        int,
+        dict[str, Any],
+        str,
+        str,
+        str,
+        bool,
+    ],
+) -> dict[str, Any]:
+    (
+        method,
+        patient_name,
+        seed,
+        config,
+        results_root_text,
+        run_dir_text,
+        reward_name,
+        stochastic,
+    ) = task
+    cohort = cohort_for(patient_name)
+    run_dir = Path(run_dir_text)
+    raw_vec_env = DummyVecEnv(
+        [
+            lambda: make_agent_env(
+                patient_name,
+                reward_name,
+                config,
+                env_seed=seed,
+            )
+        ]
+    )
+    vec_env = VecNormalize.load(run_dir / "vecnormalize.pkl", raw_vec_env)
+    if vec_env.norm_obs:
+        vec_env.close()
+        raise ValueError(
+            "Saved VecNormalize uses observation normalization, but this "
+            "pipeline trains with norm_obs=False"
+        )
+    vec_env.training = False
+    vec_env.norm_reward = False
+    model = PPO.load(run_dir / "final_model", env=vec_env, device="cpu")
+
+    trace_rows = []
+    total_reward = 0.0
+    total_cost = 0.0
+    try:
+        stochastic_seed = int.from_bytes(
+            hashlib.sha256(
+                f"{patient_name}:{seed}".encode("utf-8")
+            ).digest()[:4],
+            byteorder="little",
+        )
+        np.random.seed(stochastic_seed)
+        torch.manual_seed(stochastic_seed)
+        vec_env.seed(seed)
+        observation = vec_env.reset()
+        done = np.array([False])
+        final_info: dict[str, Any] | None = None
+        while not bool(done[0]):
+            action, _ = model.predict(
+                observation,
+                deterministic=not stochastic,
+            )
+            observation, reward, done, infos = vec_env.step(action)
+            info = infos[0]
+            final_info = info
+            reward_value = float(reward[0])
+            total_reward += reward_value
+            total_cost += float(info["cost"])
+            trace_rows.append(
+                {
+                    "step": info["step"],
+                    "time": info["time"].isoformat(),
+                    "bg": info["bg"],
+                    "cgm": info["cgm"],
+                    "insulin": info["insulin_delivered"],
+                    "meal": info["meal"],
+                    "reward": reward_value,
+                    "cost": info["cost"],
+                }
+            )
+    finally:
+        vec_env.close()
+
+    if final_info is None:
+        raise RuntimeError("PPO evaluation produced no environment steps")
+    trace_path = (
+        Path(results_root_text)
+        / method
+        / cohort
+        / f"{patient_name}_seed{seed}.csv"
+    )
+    trace_path.parent.mkdir(parents=True, exist_ok=True)
+    with trace_path.open("w", newline="", encoding="utf-8") as trace_file:
+        writer = csv.DictWriter(trace_file, fieldnames=TRACE_COLUMNS)
+        writer.writeheader()
+        writer.writerows(trace_rows)
+
+    bg = np.asarray([float(row["bg"]) for row in trace_rows])
+    return {
+        "episode": {
+            "method": method,
+            "cohort": cohort,
+            "patient": patient_name,
+            "seed": seed,
+            "length": len(trace_rows),
+            "terminated_early": bool(final_info["terminated_early"]),
             "total_reward": total_reward,
             "total_cost": total_cost,
         },
@@ -359,7 +502,9 @@ def print_sanity_summary(
 
 
 def parse_args() -> argparse.Namespace:
-    parser = argparse.ArgumentParser(description="Run baseline evaluations.")
+    parser = argparse.ArgumentParser(
+        description="Evaluate baselines or a trained PPO run."
+    )
     parser.add_argument(
         "--workers",
         type=int,
@@ -370,6 +515,28 @@ def parse_args() -> argparse.Namespace:
         nargs="+",
         choices=("basal_bolus", "pid"),
         default=["basal_bolus", "pid"],
+    )
+    parser.add_argument(
+        "--ppo-run",
+        help="PPO run name, run directory, or repository-relative path.",
+    )
+    parser.add_argument(
+        "--method-name",
+        help="Results method name for PPO (defaults to the run directory name).",
+    )
+    parser.add_argument(
+        "--stochastic",
+        action="store_true",
+        help=(
+            "Sample PPO actions reproducibly and write to a _stochastic "
+            "diagnostic result set."
+        ),
+    )
+    parser.add_argument(
+        "--cohorts",
+        nargs="+",
+        choices=("adult", "adolescent", "child"),
+        help="Cohorts to evaluate (PPO default: adult).",
     )
     parser.add_argument("--patients", nargs="+")
     parser.add_argument("--seeds", nargs="+", type=int)
@@ -384,8 +551,40 @@ def parse_args() -> argparse.Namespace:
 def main() -> None:
     args = parse_args()
     config = load_config()
+    run_dir = None
+    reward_name = None
+    if args.ppo_run:
+        run_dir = resolve_ppo_run(args.ppo_run)
+        with (run_dir / "config.yaml").open(encoding="utf-8") as run_file:
+            run_metadata = yaml.safe_load(run_file)
+        config = run_metadata["project_config"]
+        reward_name = str(run_metadata["cli_args"]["reward"])
+        method = args.method_name or run_dir.name
+        if args.stochastic:
+            method = f"{method}_stochastic"
+        methods = [method]
+    else:
+        if args.stochastic:
+            raise ValueError("--stochastic requires --ppo-run")
+        if args.method_name:
+            raise ValueError("--method-name requires --ppo-run")
+        methods = args.methods
+
     all_patients = config["patients"]["train"] + config["patients"]["test"]
-    patients = args.patients or all_patients
+    if args.patients:
+        if args.cohorts:
+            raise ValueError("Use either --patients or --cohorts, not both")
+        patients = args.patients
+    elif args.cohorts:
+        patients = [
+            patient
+            for patient in all_patients
+            if cohort_for(patient) in args.cohorts
+        ]
+    elif args.ppo_run:
+        patients = list(config["patients"]["train"])
+    else:
+        patients = all_patients
     seeds = args.seeds or config["eval_seeds"]
 
     unknown_patients = set(patients) - set(all_patients)
@@ -396,37 +595,58 @@ def main() -> None:
         raise ValueError(f"Seeds are not eval seeds: {sorted(non_eval_seeds)}")
 
     results_root = PROJECT_ROOT / "results"
-    tasks = [
-        (method, patient, seed, config, str(results_root))
-        for method in args.methods
-        for patient in patients
-        for seed in seeds
-    ]
+    if run_dir is None:
+        tasks = [
+            (method, patient, seed, config, str(results_root))
+            for method in methods
+            for patient in patients
+            for seed in seeds
+        ]
+        episode_runner = run_episode
+    else:
+        tasks = [
+            (
+                methods[0],
+                patient,
+                seed,
+                config,
+                str(results_root),
+                str(run_dir),
+                reward_name,
+                args.stochastic,
+            )
+            for patient in patients
+            for seed in seeds
+        ]
+        episode_runner = run_ppo_episode
 
     started_at = time.perf_counter()
     if args.summary_only:
         results = load_existing_results(
-            args.methods,
+            methods,
             patients,
             seeds,
             config,
             results_root,
         )
     elif args.workers == 1:
-        results = [run_episode(task) for task in tasks]
+        results = [episode_runner(task) for task in tasks]
     else:
         with ProcessPoolExecutor(max_workers=args.workers) as executor:
-            results = list(executor.map(run_episode, tasks))
+            results = list(executor.map(episode_runner, tasks))
     elapsed = time.perf_counter() - started_at
 
     if not args.summary_only:
-        write_episode_files(results, results_root, args.methods)
+        write_episode_files(results, results_root, methods)
     summary_rows = summarize_results(results)
     write_temp_summary(summary_rows, results_root / "summary_temp.csv")
+    if args.stochastic:
+        print("DIAGNOSTIC ONLY: stochastic policy")
     print_sanity_summary(summary_rows, results)
     print(f"runs: {len(tasks)}")
     print(f"workers: {args.workers}")
     print(f"summary_only: {args.summary_only}")
+    print(f"ppo_run: {run_dir}")
     print(f"runtime_seconds: {elapsed:.6f}")
     print(f"runs_per_second: {len(tasks) / elapsed:.6f}")
 

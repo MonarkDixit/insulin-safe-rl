@@ -37,6 +37,7 @@ Thumbs.db
 
 # Experiment tracking
 wandb/
+runs/
 
 # Generated results (retain the directory placeholder)
 results/*
