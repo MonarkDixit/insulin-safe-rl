@@ -37,8 +37,16 @@ from eval.stats import cohort_summary, paired_comparison  # noqa: E402
 
 # Fixed categorical order; a method keeps its color across every figure.
 PALETTE = ["#2a78d6", "#eb6834", "#1baf7a", "#eda100", "#e87ba4", "#008300", "#7f5fd6", "#8a6a3a"]
-KNOWN_ORDER = ["basal_bolus", "pid", "capped_basal_bolus"]
-LABELS = {"basal_bolus": "Basal-bolus (meal-announced)", "pid": "PID", "capped_basal_bolus": "Capped basal-bolus"}
+KNOWN_ORDER = ["basal_bolus", "pid", "capped_basal_bolus", "bc_pid", "td3bc_pid", "bc_capped_basal_bolus", "td3bc_capped_basal_bolus"]
+LABELS = {
+    "basal_bolus": "Basal-bolus (meal-announced)",
+    "pid": "PID",
+    "capped_basal_bolus": "Capped basal-bolus",
+    "bc_pid": "BC (PID data)",
+    "td3bc_pid": "TD3+BC (PID data)",
+    "bc_capped_basal_bolus": "BC (capped BB data)",
+    "td3bc_capped_basal_bolus": "TD3+BC (capped BB data)",
+}
 INK = "#2b2b2b"
 MUTED = "#6b6b6b"
 GRID = "#e4e4e4"
@@ -221,6 +229,7 @@ def main(argv: list[str] | None = None) -> None:
     p.add_argument("--methods", nargs="+", default=["basal_bolus", "pid"])
     p.add_argument("--reference", default="pid", help="Reference method for paired-difference plots")
     p.add_argument("--traces", nargs="*", default=["adult#001:1001", "child#008:1002"], help="patient:seed pairs")
+    p.add_argument("--trace-methods", nargs="+", help="Methods drawn in trace figures (default: --methods)")
     p.add_argument("--results-root", type=Path, default=DEFAULT_RESULTS)
     args = p.parse_args(argv)
 
@@ -231,7 +240,7 @@ def main(argv: list[str] | None = None) -> None:
     paths = [cohort_bars(days, args.methods, out)]
     for item in args.traces:
         patient, seed = item.rsplit(":", 1)
-        paths.append(trace_figure(args.methods, patient, int(seed), out, args.results_root, config))
+        paths.append(trace_figure(args.trace_methods or args.methods, patient, int(seed), out, args.results_root, config))
     for m in args.methods:
         if m != args.reference and args.reference in args.methods:
             for metric in ("tir", "below_70"):

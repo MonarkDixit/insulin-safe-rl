@@ -7,6 +7,8 @@ eval.metrics, and aggregates with patient-level CIs and paired comparisons.
 Policy specs:
     basal_bolus                 simglucose basal-bolus (meal-announced), core env
     pid                         locked PID baseline, core env
+    capped_basal_bolus          basal-bolus through the agent env, dose clipped at 10x basal (offline behavior policy)
+    pid_agent                   PID through the agent env (identical doses to pid; offline behavior policy)
     sb3:<run dir or name>       SB3 PPO run from train_ppo.py (final_model.zip + vecnormalize.pkl)
     d3rlpy:<model path>         d3rlpy model saved with save() / learnable (.d3)
 
@@ -60,6 +62,8 @@ EPISODE_COLUMNS = (
 )
 COHORTS = ("adult", "adolescent", "child")
 BASELINES = ("basal_bolus", "pid")
+# Behavior policies of the offline datasets, acting through the agent env.
+AGENT_BEHAVIORS = {"capped_basal_bolus": "capped_basal_bolus", "pid_agent": "pid"}
 DEFAULT_RESULTS = PROJECT_ROOT / "results"
 
 
@@ -146,6 +150,9 @@ class _D3rlpyModel(_Policy):
 
     def __init__(self, path: Path):
         import d3rlpy
+        import torch
+
+        torch.set_num_threads(1)
 
         self.algo = d3rlpy.load_learnable(str(path), device=False)
 
@@ -164,6 +171,10 @@ def resolve_run_dir(text: str) -> Path:
 def build_policy(spec: str, config: dict[str, Any]) -> _Policy:
     if spec in BASELINES:
         return _Baseline(spec, config)
+    if spec in AGENT_BEHAVIORS:
+        from agents.offline.behavior import make_behavior
+
+        return make_behavior(AGENT_BEHAVIORS[spec], config)
     kind, _, target = spec.partition(":")
     if kind == "sb3":
         return _SB3Run(resolve_run_dir(target))
@@ -173,7 +184,7 @@ def build_policy(spec: str, config: dict[str, Any]) -> _Policy:
 
 
 def default_method_name(spec: str) -> str:
-    if spec in BASELINES:
+    if spec in BASELINES or spec in AGENT_BEHAVIORS:
         return spec
     kind, _, target = spec.partition(":")
     return Path(target).stem if kind == "d3rlpy" else Path(target).name
@@ -252,7 +263,8 @@ def run_episode(task: tuple) -> dict[str, Any]:
         "terminated_early": bool(info["terminated_early"]),
         "total_reward": total_reward,
         "total_cost": total_cost,
-        "termination_direction": info["termination_direction"] or "",
+        # direction only for days that ended early (a crash on step 480 leaves no steps to pad)
+        "termination_direction": (info["termination_direction"] or "") if info["terminated_early"] else "",
     }
 
 
@@ -417,7 +429,7 @@ def main(argv: list[str] | None = None) -> None:
     sub = parser.add_subparsers(dest="command", required=True)
 
     r = sub.add_parser("run", help="Evaluate a policy on eval seeds, then score it")
-    r.add_argument("--policy", required=True, help="basal_bolus | pid | sb3:<run> | d3rlpy:<path>")
+    r.add_argument("--policy", required=True, help="basal_bolus | pid | capped_basal_bolus | pid_agent | sb3:<run> | d3rlpy:<path>")
     r.add_argument("--method-name", help="Results folder name (default from the policy spec)")
     r.add_argument("--cohorts", nargs="+", choices=COHORTS)
     r.add_argument("--patients", nargs="+")

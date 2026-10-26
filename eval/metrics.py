@@ -142,8 +142,7 @@ def padded_bg(
     if remaining < 0:
         raise ValueError("Trace longer than the horizon")
     if remaining == 0:
-        if termination_direction is not None:
-            raise ValueError("Full-length trace cannot have a termination direction")
+        # A crash on the final step (480) leaves nothing to pad: the day is complete.
         return bg
     if termination_direction == "low":
         fill = s["bg_clamp_min"]
@@ -168,7 +167,9 @@ def day_metrics(
     """
     s = _settings(config)
     raw = np.asarray(bg, dtype=np.float64)
-    if termination_direction is None:
+    if len(raw) == s["horizon"]:
+        termination_direction = None  # complete day, even if the env flagged a crash on step 480
+    elif termination_direction is None:
         termination_direction = infer_termination_direction(raw, config)
     full = padded_bg(raw, termination_direction, config)
     n = s["horizon"]

@@ -166,3 +166,11 @@ def test_paired_comparison():
     assert list(table["diff"]) == [5.0, 5.0, 5.0]
     assert summary["mean_diff"] == pytest.approx(5.0)
     assert summary["patients_a_higher"] == 3
+
+
+def test_crash_on_final_step_is_a_complete_day():
+    bg = np.concatenate([np.full(479, 120.0), [8.0]])  # low crash exactly at step 480
+    r = m(bg, "low")  # env reports a direction, but nothing remains to pad
+    assert r["terminated_early"] == 0 and r["termination_direction"] is None
+    assert r["below_70"] == pytest.approx(100 / H)
+    assert r["total_cost"] == 1
