@@ -105,7 +105,7 @@ def make_trace_figure(patient: str, seed: int, config: dict) -> Path:
     insulin_axis.grid(alpha=0.2)
     insulin_axis.legend(loc="upper right")
     figure.suptitle(
-        f"Preliminary baseline trace — {patient}, seed {seed}",
+        f"Preliminary baseline trace: {patient}, seed {seed}",
         fontweight="bold",
     )
     figure.tight_layout()
