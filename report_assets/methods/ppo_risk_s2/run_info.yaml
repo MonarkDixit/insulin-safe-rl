@@ -1,0 +1,26 @@
+source_method: ppo_risk_s2
+source_folder: results\ppo_risk_s2
+run_dir: runs\ppo_risk_seed2_20261025_162822
+cli_args:
+  reward: risk
+  total_timesteps: 300000
+  run_seed: 2
+  patients: null
+  n_steps: 512
+  batch_size: 256
+  n_epochs: 10
+  learning_rate: 0.0003
+  gamma: 0.99
+  gae_lambda: 0.95
+  ent_coef: 0.0
+  log_std_init: -1.0
+  torch_threads: 1
+  no_wandb: false
+requested_traces:
+- adult#001:1001
+- child#008:1001
+copied_traces:
+- adult#001:1001
+- child#008:1001
+exported_at_utc: '2026-11-30T02:31:39.822899+00:00'
+git_commit: 7a7b44e4a072a58e62c28e95e7ef3052e410d2eb

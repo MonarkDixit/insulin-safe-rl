@@ -1,0 +1,12 @@
+source_method: pid
+source_folder: results\pid
+run_dir: null
+cli_args: null
+requested_traces:
+- adult#001:1001
+- child#008:1001
+copied_traces:
+- adult#001:1001
+- child#008:1001
+exported_at_utc: '2026-11-29T19:36:16.455497+00:00'
+git_commit: c2798d75a7aab54b46f87d10c3b82f677ae33946
