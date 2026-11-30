@@ -14,7 +14,13 @@ observation), so logged actions must be agent actions the env can deliver.
   offline methods are compared against the policy that actually generated
   their data.
 
-Both policies read the true CGM value from ``info["cgm"]`` (the same signal
+* ``AgentPIDNoKi`` (``pid_noki``): the same PID with the integral gain set to 0
+  in code (``configs/default.yaml`` is unchanged). Its dose then depends only on
+  the current CGM error and its one-step slope, both visible in the 4-hour
+  observation, unlike the integral term, which accumulates error since midnight.
+  Used to test whether the integral term is why BC cannot imitate PID.
+
+All policies read the true CGM value from ``info["cgm"]`` (the same signal
 the core-env baselines observe) rather than the normalized agent observation.
 """
 
@@ -85,6 +91,14 @@ class AgentPID(_AgentSpaceBehavior):
         return self.pid(cgm_obs, info)
 
 
+class AgentPIDNoKi(AgentPID):
+    """PID without the integral term (ki = 0), same kp, kd, target and cap as the locked PID."""
+
+    def __init__(self, config: dict[str, Any]):
+        super().__init__(config)
+        self.pid.ki = 0.0
+
+
 class CappedBasalBolus(_AgentSpaceBehavior):
     def __init__(self, config: dict[str, Any]):
         super().__init__(config)
@@ -100,7 +114,7 @@ class CappedBasalBolus(_AgentSpaceBehavior):
         return self.bb(cgm_obs, info)
 
 
-BEHAVIORS = {"pid": AgentPID, "capped_basal_bolus": CappedBasalBolus}
+BEHAVIORS = {"pid": AgentPID, "pid_noki": AgentPIDNoKi, "capped_basal_bolus": CappedBasalBolus}
 
 
 def make_behavior(name: str, config: dict[str, Any]) -> _AgentSpaceBehavior:

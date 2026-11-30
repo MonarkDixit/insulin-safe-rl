@@ -6,6 +6,7 @@ exclude eval seeds 1001-1020; each patient gets its own ``env_seed``).
 
     python -m agents.offline.datasets --behavior pid --days-per-patient 20 --workers 8
     python -m agents.offline.datasets --behavior capped_basal_bolus --days-per-patient 20 --workers 8
+    python -m agents.offline.datasets --behavior pid_noki --days-per-patient 20 --workers 8
     python -m agents.offline.datasets --behavior pid --noise-std 0.1     # noisy variant (later)
 
 Output: ``runs/datasets/<name>.npz`` + ``runs/datasets/<name>.json`` (``runs/`` is gitignored).
@@ -51,6 +52,11 @@ from envs.config import load_config  # noqa: E402
 
 REWARD_NAMES = ("in_range", "risk", "asymmetric")
 DEFAULT_OUT = PROJECT_ROOT / "runs" / "datasets"  # gitignored with runs/
+BEHAVIOR_NOTES = {
+    "pid": "locked PID baseline, exact in agent action space",
+    "pid_noki": "locked PID with the integral gain set to 0 in code (kp, kd, target, cap unchanged)",
+    "capped_basal_bolus": "basal-bolus with meal announcement, dose mapped to agent action and clipped at 10x basal",
+}
 
 
 def step_rewards(bg: float, direction: str | None, remaining: int, config: dict[str, Any]) -> dict[str, float]:
@@ -198,10 +204,7 @@ def generate(
     meta = {
         "name": name,
         "behavior_policy": behavior,
-        "behavior_note": (
-            "basal-bolus with meal announcement, dose mapped to agent action and clipped at 10x basal"
-            if behavior == "capped_basal_bolus" else "locked PID baseline, exact in agent action space"
-        ),
+        "behavior_note": BEHAVIOR_NOTES[behavior],
         "noise_std": noise_std,
         "patients": patients,
         "days_per_patient": days_per_patient,
@@ -235,7 +238,7 @@ def generate(
 
 def main(argv: list[str] | None = None) -> None:
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    p.add_argument("--behavior", required=True, choices=("pid", "capped_basal_bolus"))
+    p.add_argument("--behavior", required=True, choices=tuple(BEHAVIOR_NOTES))
     p.add_argument("--days-per-patient", type=int, default=20)
     p.add_argument("--patients", nargs="+")
     p.add_argument("--noise-std", type=float, default=0.0, help="Gaussian noise on agent actions (0 = clean)")

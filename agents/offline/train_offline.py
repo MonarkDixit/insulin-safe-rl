@@ -85,11 +85,12 @@ def train(
     name: str | None = None,
     out_root: Path = PROJECT_ROOT / "runs" / "offline",
     batch_size: int | None = None,
+    threads: int = 1,
 ) -> Path:
     import d3rlpy
     import torch
 
-    torch.set_num_threads(1)
+    torch.set_num_threads(max(1, int(threads)))  # 1 by default, as in the interim runs
     d3rlpy.seed(seed)
     n_steps = n_steps or DEFAULT_STEPS[algo]
     dataset = Path(dataset)
@@ -131,6 +132,7 @@ def train(
         "n_steps": n_steps,
         "batch_size": learner.config.batch_size,
         "seed": seed,
+        "torch_threads": max(1, int(threads)),
         "transitions": n_transitions,
         "train_action_mae_on_dataset": mae,
         "train_seconds": round(elapsed, 1),
@@ -152,8 +154,10 @@ def main(argv: list[str] | None = None) -> None:
     p.add_argument("--batch-size", type=int)
     p.add_argument("--seed", type=int, default=0)
     p.add_argument("--name")
+    p.add_argument("--threads", type=int, default=1, help="PyTorch CPU threads (default 1)")
     a = p.parse_args(argv)
-    train(a.algo, a.dataset, a.reward, a.reward_scale, a.n_steps, a.seed, a.name, batch_size=a.batch_size)
+    train(a.algo, a.dataset, a.reward, a.reward_scale, a.n_steps, a.seed, a.name, batch_size=a.batch_size,
+          threads=a.threads)
 
 
 if __name__ == "__main__":
