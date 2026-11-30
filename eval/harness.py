@@ -9,6 +9,7 @@ Policy specs:
     pid                         locked PID baseline, core env
     capped_basal_bolus          basal-bolus through the agent env, dose clipped at 10x basal (offline behavior policy)
     pid_agent                   PID through the agent env (identical doses to pid; offline behavior policy)
+    pid_noki                    PID with ki = 0 through the agent env (offline behavior policy, Ki = 0 test)
     sb3:<run dir or name>       SB3 PPO run from train_ppo.py (final_model.zip + vecnormalize.pkl)
     d3rlpy:<model path>         d3rlpy model saved with save() / learnable (.d3)
 
@@ -63,7 +64,7 @@ EPISODE_COLUMNS = (
 COHORTS = ("adult", "adolescent", "child")
 BASELINES = ("basal_bolus", "pid")
 # Behavior policies of the offline datasets, acting through the agent env.
-AGENT_BEHAVIORS = {"capped_basal_bolus": "capped_basal_bolus", "pid_agent": "pid"}
+AGENT_BEHAVIORS = {"capped_basal_bolus": "capped_basal_bolus", "pid_agent": "pid", "pid_noki": "pid_noki"}
 DEFAULT_RESULTS = PROJECT_ROOT / "results"
 
 
@@ -429,7 +430,7 @@ def main(argv: list[str] | None = None) -> None:
     sub = parser.add_subparsers(dest="command", required=True)
 
     r = sub.add_parser("run", help="Evaluate a policy on eval seeds, then score it")
-    r.add_argument("--policy", required=True, help="basal_bolus | pid | capped_basal_bolus | pid_agent | sb3:<run> | d3rlpy:<path>")
+    r.add_argument("--policy", required=True, help="basal_bolus | pid | capped_basal_bolus | pid_agent | pid_noki | sb3:<run> | d3rlpy:<path>")
     r.add_argument("--method-name", help="Results folder name (default from the policy spec)")
     r.add_argument("--cohorts", nargs="+", choices=COHORTS)
     r.add_argument("--patients", nargs="+")
