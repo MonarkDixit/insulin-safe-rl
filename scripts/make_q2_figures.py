@@ -262,7 +262,7 @@ def tradeoff_figure(days: pd.DataFrame, out: Path) -> Path:
     ax.set_xlim(left=0)
     ax.set_xlabel("Time below 70 mg/dL (% of day, lower is safer)", color=INK)
     ax.set_ylabel("Time in range 70 to 180 mg/dL (%)", color=INK)
-    ax.set_title("Q2 adults: time in range vs time below 70 (preliminary)", fontweight="bold", color=INK)
+    ax.set_title("Q2 adults: time in range vs time below 70", fontweight="bold", color=INK)
     ax.legend(loc="upper left", bbox_to_anchor=(1.01, 1.0), frameon=False, fontsize=9)
     fig.text(
         0.01, 0.01,
@@ -312,7 +312,7 @@ def cohort_figure(days: pd.DataFrame, out: Path) -> Path:
     labels.append("Clinical target (TIR 70%, below 70 4%)")
     fig.legend(handles, labels, loc="lower center", ncol=len(handles), frameon=False, fontsize=9,
                bbox_to_anchor=(0.5, 0.04))
-    fig.suptitle("Q2 outcomes by cohort (preliminary)", fontweight="bold", color=INK)
+    fig.suptitle("Q2 outcomes by cohort", fontweight="bold", color=INK)
     fig.text(0.5, 0.005, f"{CI_NOTE}; PPO settings average 3 training seeds per patient (white dots: "
              "seed means); 20 held-out eval days per patient.", ha="center", fontsize=8, color=MUTED)
     fig.tight_layout(rect=(0, 0.1, 1, 1))
