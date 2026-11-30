@@ -2,9 +2,19 @@
 
 Owner: Abhay. Date: 2026-11-29. Branch `abhay/q2-final`, created from `main` at `7a7b44e`.
 
-This report covers Tasks 1 to 5 of `docs/TASKS_ABHAY.md`: seeds 1 and 2 for the two key Q2 settings, their held-out evaluation, the OmniSafe benchmark, and the exported report assets. Task 6 (cross-setting tables and figures) and Task 7 (slide bullets) need Monark's seed-0 assets and are not covered here. All results are preliminary until the final report.
+This report covers Tasks 1 to 6 of `docs/TASKS_ABHAY.md`: seeds 1 and 2 for the two key Q2 settings, their held-out evaluation, the OmniSafe benchmark, the exported report assets, and the full Q2 comparison including Monark's seed-0 runs and the baselines ([Full Q2 comparison](#full-q2-comparison-task-6-all-seeds)). All results are preliminary until the final report.
 
-## Summary
+## Q2 answer in brief (all seeds, adults unless noted)
+
+- **Unconstrained `in_range` PPO is stable in TIR but not in safety.** TIR is 78.3% to 78.8% across seeds, but time below 70 ranges from 2.5% to 9.3%.
+- **Both safety methods remove that hypoglycemia variability.** Fixed penalty λ = 2 averages 1.05% below 70 (seeds 0.60% to 1.91%) and the Lagrangian with d = 12 averages 1.36% (seeds 0.00% to 2.28%). Paired against `in_range`, that is 4.4 and 4.1 points less time below 70 (p < 0.01).
+- **Both cost time in range.** Against `in_range` (seed-matched): -16.5 points for fixed penalty and -24.7 points for the Lagrangian. Neither reaches PID (87.6% TIR, 2.49% below 70). Against PID, the reductions in time below 70 (-1.4 and -1.1 points) are not significant (p of about 0.06).
+- **A fixed penalty is very sensitive to λ.** On seed 0, λ = 0.5, 2 and 10 give TIR of 82.5%, 59.2% and 40.1%, and time below 70 of 3.72%, 0.60% and 0.24%.
+- **The Lagrangian budget is interpretable, but the multiplier is fragile.** Seed 0 landed at 2.28% below 70 against a 2.5% budget, with 72.8% TIR, the best constrained model. Seed 1 overshot and collapsed into under-dosing (26.5% TIR). Across seeds, adult TIR ranges from 26.5% to 72.8% for the Lagrangian, against 57.1% to 69.9% for fixed penalty. The d = 19 run also overshot (its multiplier peaked at 5.4) and ended over-cautious, without collapsing. The tuning problem moves from the penalty weight to the dual learning rate.
+- **Constraint satisfaction alone is misleading.** The collapsed seed meets the d = 12 budget on 100% of days while spending 73.5% of the day above 180.
+- **In children, both methods roughly halve hypoglycemia** relative to PID and `in_range` (about 6% vs 12.4% and 14.2% below 70). That is still above the 4% target, with high crashes on 8 to 12 of 200 child days per working seed.
+
+## Summary of seeds 1 and 2
 
 - Seeds 1 and 2 of fixed penalty with lambda 2 (`ppo_fp2`) and of the SB3 Lagrangian with budget d = 12 (`ppo_lag12`) were trained, evaluated on all 30 patients, and exported to `report_assets/methods/`.
 - **Hypoglycemia is low in adults.** All four models keep adult time below 70 under 2%. In the interim, unconstrained `in_range` PPO ranged from 2.5% to 9.3% across seeds.
@@ -139,6 +149,67 @@ The pooled rows are dominated by seed 1's collapse. With seed 2 alone, the Lagra
 4. **Training scores overstate held-out performance.** Deterministic evaluation TIR is lower than the stochastic training TIR of the last rollouts for every run: 57.1% vs 74.3%, 69.9% vs 78.2%, 26.5% vs 38.6%, and 62.1% vs 76.5% (training figures are last-10-rollout means). The reward study saw the same gap.
 5. **Children remain the main safety problem.** Even where adults are safe, children reach 6.2% to 8.9% below 70 and have 10 to 13 high crashes per 200 days. This feeds into Keegan's Q4 generalization analysis.
 
+## Full Q2 comparison (Task 6, all seeds)
+
+`scripts/make_q2_figures.py` builds this comparison from `report_assets/methods/` only, after merging Monark's seed-0 and baseline exports from `main` (`667e474`). It writes:
+- `report_assets/tables/q2_adults.csv` and `report_assets/tables/q2_paired.csv`
+- `report_assets/figures/abhay/q2_tradeoff.png` and `report_assets/figures/abhay/q2_cohorts.png`
+
+How the numbers are computed:
+- **Three-seed settings:** each patient is averaged over seeds first, then the CI is taken across the 10 patients.
+- **Paired comparisons between two PPO settings** are seed-matched over seeds 0 to 2.
+- **Comparisons against PID** average the PPO seeds for each eval day.
+
+**Data checks:**
+- **Baselines:** PID adult TIR is 87.608 and basal-bolus is 95.964, both equal to the values in `docs/TASKS_MONARK.md`.
+- **`in_range` reference:** its seeds span 2.52% to 9.30% below 70, matching the interim.
+
+### Adults
+
+| Setting | Seeds | TIR | Below 70 | Below 54 | Above 180 | Above 250 | Days within d = 12 | Days within d = 19 | Below 70 across seeds |
+|---|---|---|---|---|---|---|---|---|---|
+| `ppo_in_range` | 3 | 78.5 [70.6, 86.5] | 5.49 [1.35, 9.64] | 2.37 | 16.0 | 0.87 | 54.2% | 58.0% | 2.52 to 9.30 |
+| `ppo_fp2` | 3 | 62.1 [53.4, 70.8] | 1.05 [0.00, 2.25] | 0.25 | 36.9 | 5.86 | 86.0% | 89.2% | 0.60 to 1.91 |
+| `ppo_lag12` | 3 | 53.8 [46.9, 60.7] | 1.36 [0.00, 3.09] | 0.44 | 44.8 | 20.56 | 85.3% | 86.8% | 0.00 to 2.28 |
+| `ppo_fp05_s0` | 1 | 82.5 [73.7, 91.2] | 3.72 [0.21, 7.23] | 1.30 | 13.8 | 0.71 | 64.0% | 67.0% | |
+| `ppo_fp10_s0` | 1 | 40.1 [35.6, 44.5] | 0.24 [0.00, 0.61] | 0.03 | 59.7 | 20.57 | 96.0% | 98.0% | |
+| `ppo_lag19_s0` | 1 | 55.7 [46.3, 65.0] | 0.91 [0.00, 2.60] | 0.14 | 43.4 | 7.68 | 89.5% | 90.5% | |
+| `pid` | | 87.6 [82.5, 92.8] | 2.49 [0.00, 5.03] | 0.76 | 9.9 | 0.24 | 74.0% | 77.5% | |
+| `basal_bolus` | | 96.0 [92.8, 99.2] | 0.08 [0.00, 0.19] | 0.00 | 4.0 | 0.00 | 99.0% | 100.0% | |
+
+The only adult early terminations are 3 high crashes, all from `ppo_lag12_s1`; `q2_adults.csv` splits early terminations into low and high for every setting. The `ppo_lag12` mean of 20.56% above 250 is mostly seed 1 (56.06%); seeds 0 and 2 have 1.52% and 4.11%. The tradeoff figure circles seed 1 as the collapsed run, but the run is kept in every average.
+
+`ppo_lag19_s0` also overshot, though less (Monark, from its training log): its multiplier peaked at 5.4 and then decayed to 0. On held-out days it is over-cautious (55.7% TIR, 7.7% above 250, 0.9% below 70) but did not collapse and had no crashes.
+
+### Per seed, adults (TIR / below 70, %)
+
+| Setting | Seed 0 | Seed 1 | Seed 2 |
+|---|---|---|---|
+| `ppo_in_range` | 78.8 / 2.52 | 78.5 / 9.30 | 78.3 / 4.66 |
+| `ppo_fp2` | 59.2 / 0.60 | 57.1 / 0.66 | 69.9 / 1.91 |
+| `ppo_lag12` | 72.8 / 2.28 | 26.5 / 0.00 | 62.1 / 1.80 |
+
+### Paired comparisons (difference a minus b, percentage points, 95% CI across 10 patients)
+
+| Comparison | Cohort | TIR difference | Below 70 difference |
+|---|---|---|---|
+| Lagrangian d = 12 minus `in_range` | Adult | -24.7 [-27.4, -22.1], p < 0.001 | -4.14 [-6.71, -1.56], p = 0.005 |
+| Fixed penalty λ = 2 minus `in_range` | Adult | -16.5 [-21.5, -11.4], p < 0.001 | -4.44 [-7.45, -1.43], p = 0.009 |
+| Lagrangian minus fixed penalty | Adult | -8.3 [-12.1, -4.4], p < 0.001 | +0.30 [-0.26, 0.87], p = 0.26 |
+| Lagrangian minus PID | Adult | -33.8 [-37.3, -30.3], p < 0.001 | -1.13 [-2.34, 0.07], p = 0.063 |
+| Fixed penalty minus PID | Adult | -25.5 [-31.5, -19.5], p < 0.001 | -1.44 [-2.95, 0.07], p = 0.060 |
+| `in_range` minus PID | Adult | -9.1 [-12.7, -5.5], p < 0.001 | +3.00 [0.46, 5.54], p = 0.025 |
+| Lagrangian minus `in_range` | Child | -15.7 [-20.0, -11.4], p < 0.001 | -7.97 [-10.42, -5.52], p < 0.001 |
+| Fixed penalty minus `in_range` | Child | -6.4 [-10.2, -2.6], p = 0.005 | -8.14 [-10.89, -5.40], p < 0.001 |
+| Lagrangian minus PID | Child | -25.7 [-31.9, -19.6], p < 0.001 | -6.17 [-9.73, -2.61], p = 0.004 |
+| Fixed penalty minus PID | Child | -16.4 [-21.7, -11.1], p < 0.001 | -6.34 [-10.15, -2.54], p = 0.004 |
+
+Per seed, the Lagrangian minus fixed penalty adult TIR difference is +13.6 (seed 0), -30.6 (seed 1) and -7.8 (seed 2). The sign of the comparison depends on the seed. The adolescent rows and the per-seed rows are in `q2_paired.csv`.
+
+Two caveats about the children numbers:
+- The Lagrangian's child mean of 6.3% below 70 includes seed 1's 0%, which comes from running high: 167 of 200 child days ended in high crashes.
+- Without seed 1, Lagrangian children spend 9.9% (seed 0) and 8.9% (seed 2) of the day below 70.
+
 ## OmniSafe benchmark (Task 4)
 
 Command: `.\.venv-safe\Scripts\python.exe scripts\train_omnisafe.py --task benchmark --total-timesteps 200000 --cost-limit 25`, run in `.venv-safe` after all Task 3 jobs had finished.
@@ -187,11 +258,6 @@ To reproduce one setting (Windows PowerShell, repo root):
 
 ## Next steps
 
-- **Task 6:** `scripts/make_q2_figures.py` is written and tested on stand-in data, and its paired statistics match `eval.harness compare`. It reads only `report_assets/methods/`. Once Monark's `ppo_in_range_s0..s2`, `ppo_fp2_s0`, `ppo_lag12_s0`, `ppo_fp05_s0`, `ppo_fp10_s0`, `ppo_lag19_s0`, `pid` and `basal_bolus` folders are on `main`, it writes:
-  - `report_assets/tables/q2_adults.csv`
-  - `report_assets/tables/q2_paired.csv`
-  - `report_assets/figures/abhay/q2_tradeoff.png`
-  - `report_assets/figures/abhay/q2_cohorts.png`
-- **Task 7:** slide 11 bullets, after Task 6.
-- **Seed 0 (Monark, training only, reported by message):** the Lagrangian with d = 12 held cost near the limit with lambda around 2.5, and a fixed penalty of 10 dropped training TIR to 53%. The final d = 12 multipliers across seeds 0, 1 and 2 are therefore about 2.5, 7.6 and 6.3, which supports observation 2. These will be replaced by evaluated numbers in Task 6.
-- **For Monark:** check whether `ppo_lag19_s0` shows a multiplier overshoot like seed 1's. Look at `safety_training.csv`, and at time above 250 and high crashes in evaluation.
+- **Task 7:** slide 11 bullets go to Monark. Figure: `q2_tradeoff.png`, with `q2_cohorts.png` as backup.
+- **Seed 0 multiplier:** Monark reported by message that the seed-0 Lagrangian (d = 12) held training cost near the limit with lambda around 2.5. The final d = 12 multipliers across seeds 0, 1 and 2 are therefore about 2.5, 7.6 and 6.3.
+- **Final report:** consider a multiplier cap or a lower `lambda_lr`, tuned on training seeds only, plus more seeds for the single-seed settings (`fp05`, `fp10`, `lag19`).
