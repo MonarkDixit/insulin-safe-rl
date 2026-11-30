@@ -1,0 +1,12 @@
+source_method: bc_pid
+source_folder: results/bc_pid
+run_dir: null
+cli_args: null
+requested_traces:
+- adult#001:1001
+- child#008:1001
+copied_traces:
+- adult#001:1001
+- child#008:1001
+exported_at_utc: '2026-11-30T13:26:30.255154+00:00'
+git_commit: 978048f20c67ebc748c7d56392a2993731b9a785
