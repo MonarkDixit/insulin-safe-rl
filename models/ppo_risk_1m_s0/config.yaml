@@ -1,0 +1,134 @@
+run_name: ppo_risk_seed0_20261129_205044
+method: ppo
+git_commit: 7a7b44e4a072a58e62c28e95e7ef3052e410d2eb
+cli_args:
+  reward: risk
+  total_timesteps: 1000000
+  run_seed: 0
+  patients: null
+  n_steps: 512
+  batch_size: 256
+  n_epochs: 10
+  learning_rate: 0.0003
+  gamma: 0.99
+  gae_lambda: 0.95
+  ent_coef: 0.0
+  log_std_init: -1.0
+  torch_threads: 1
+  no_wandb: false
+  transform: identity
+  penalty_lambda: null
+  cost_limit: null
+  lambda_init: 0.0
+  lambda_lr: 0.01
+patients:
+- adult#001
+- adult#002
+- adult#003
+- adult#004
+- adult#005
+- adult#006
+- adult#007
+- adult#008
+- adult#009
+- adult#010
+initial_episode_seeds:
+  adult#001: 0
+  adult#002: 1
+  adult#003: 2
+  adult#004: 3
+  adult#005: 4
+  adult#006: 5
+  adult#007: 6
+  adult#008: 7
+  adult#009: 8
+  adult#010: 9
+env_seeds:
+  adult#001: 0
+  adult#002: 1
+  adult#003: 2
+  adult#004: 3
+  adult#005: 4
+  adult#006: 5
+  adult#007: 6
+  adult#008: 7
+  adult#009: 8
+  adult#010: 9
+project_config:
+  sample_time_min: 3
+  steps_per_episode: 480
+  start_time: '2018-01-01 00:00:00'
+  sensor: Dexcom
+  pump: Insulet
+  bg_clamp_min: 1.0
+  terminate_below: 10
+  terminate_above: 600
+  hypo_threshold: 70
+  range_low: 70
+  range_high: 180
+  reward:
+    asymmetric:
+      high_scale: 220
+      low_scale: 30
+      low_weight: 3
+  action_cap_multiplier: 10
+  pid:
+    target: 140
+    kp: 0.015
+    ki: 0.00015
+    kd: 4
+  patients:
+    train:
+    - adult#001
+    - adult#002
+    - adult#003
+    - adult#004
+    - adult#005
+    - adult#006
+    - adult#007
+    - adult#008
+    - adult#009
+    - adult#010
+    test:
+    - adolescent#001
+    - adolescent#002
+    - adolescent#003
+    - adolescent#004
+    - adolescent#005
+    - adolescent#006
+    - adolescent#007
+    - adolescent#008
+    - adolescent#009
+    - adolescent#010
+    - child#001
+    - child#002
+    - child#003
+    - child#004
+    - child#005
+    - child#006
+    - child#007
+    - child#008
+    - child#009
+    - child#010
+  eval_seeds:
+  - 1001
+  - 1002
+  - 1003
+  - 1004
+  - 1005
+  - 1006
+  - 1007
+  - 1008
+  - 1009
+  - 1010
+  - 1011
+  - 1012
+  - 1013
+  - 1014
+  - 1015
+  - 1016
+  - 1017
+  - 1018
+  - 1019
+  - 1020
+  training_seed_rule: Training seeds must never use any value in eval_seeds.

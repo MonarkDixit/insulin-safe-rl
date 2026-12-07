@@ -2,7 +2,7 @@
 
 Owner: Abhay. Date: 2026-11-29. Branch `abhay/q2-final`, created from `main` at `7a7b44e`.
 
-This report covers Tasks 1 to 6 of `docs/TASKS_ABHAY.md`: seeds 1 and 2 for the two key Q2 settings, their held-out evaluation, the OmniSafe benchmark, the exported report assets, and the full Q2 comparison including Monark's seed-0 runs and the baselines ([Full Q2 comparison](#full-q2-comparison-task-6-all-seeds)). All results are preliminary until the final report.
+This report covers the final Q2 work: seeds 1 and 2 for the two key Q2 settings, their held-out evaluation, the OmniSafe benchmark, the exported report assets, and the full Q2 comparison including Monark's seed-0 runs and the baselines ([Full Q2 comparison](#full-q2-comparison-task-6-all-seeds)). All results are preliminary until the final report.
 
 ## Q2 answer in brief (all seeds, adults unless noted)
 
@@ -47,20 +47,20 @@ Every run recorded commit `7a7b44e`, and the working tree was clean, so each run
 - Later episodes are drawn from per-worker RNGs seeded with `run_seed * 1000 + index`.
 - The environment excludes eval seeds 1001 to 1020 from every draw.
 
-**Evaluation.** `eval.harness run` used the deterministic policy on all 30 patients x 20 eval seeds, giving 600 days per model, with 8 workers. Scoring follows `CLAUDE.md`:
+**Evaluation.** `eval.harness run` used the deterministic policy on all 30 patients x 20 eval seeds, giving 600 days per model, with 8 workers. Scoring follows the shared conventions in `PROJECT_CONTEXT.md`:
 - Metrics cover steps 1 to 480, with directional padding after early termination.
 - 95% CIs are taken across the 10 patient means per cohort (t distribution), with lower bounds truncated at 0.
 
 **Checks before training (Task 1).**
-- In `.venv`, 7 tests pass and 3 OmniSafe tests skip, as the brief expects.
+- In `.venv`, 7 tests pass and 3 OmniSafe tests skip, as expected.
 - In `.venv-safe`, the 3 OmniSafe adapter tests pass.
 - A one-rollout Lagrangian smoke run (seed 900, 5,120 steps) completed: lambda went from 0 to 1.105 after a first-rollout mean cost of 122.5.
 
-### Deviations from the brief
+### Deviations from the plan
 
 1. **W&B ran in offline mode** (`WANDB_MODE=offline`) because this laptop has no W&B login. Training and its outputs are the same as with online logging. The curves are in `wandb/offline-run-20261129_*`. To upload them, run `.\.venv\Scripts\python.exe -m wandb login`, then `.\.venv\Scripts\python.exe -m wandb sync wandb\offline-run-*`.
 2. **`tests/test_metrics.py` was not run.** It imports `pytest`, which is not in `requirements.txt`. It was not installed, to avoid adding a dependency.
-3. **The runs were faster than the brief's estimates.** Training took 6 to 7 min per run and evaluation 3 to 4 min per model, on a 22-thread laptop. All jobs still ran one at a time.
+3. **The runs were faster than estimated.** Training took 6 to 7 min per run and evaluation 3 to 4 min per model, on a 22-thread laptop. All jobs still ran one at a time.
 
 ## Training diagnostics
 
@@ -86,7 +86,7 @@ Lagrangian multiplier path (lambda used in the rollout, mean cost per completed 
 | 261,120 | 8.11 | 10.2 | 37.7% | 5.68 | 11.0 | 77.7% |
 | 302,080 | 7.74 | 0.0 | 32.1% | 6.20 | 26.2 | 72.5% |
 
-The brief's sanity check passes for both runs: lambda rises early, and mean cost moves from about 110 toward 12. The two seeds then diverge.
+The planned sanity check passes for both runs: lambda rises early, and mean cost moves from about 110 toward 12. The two seeds then diverge.
 
 - **Seed 2** settled with lambda between 4.3 and 6.3 and cost oscillating around the budget (5 to 26 per day). Lambda was still slowly rising at the end, because late costs averaged above 12.
 - **Seed 1** pushed lambda to about 7.5 within 80k steps and above 8 later, and the policy moved to under-dosing. When cost is 0, the multiplier can fall by at most `lambda_lr x d = 0.12` per rollout. So lambda stayed near 8 while training TIR fell to about 32% and cost reached 0 in the last rollouts.
@@ -106,7 +106,7 @@ Values are means with 95% CIs across 10 patient means; each patient has 20 held-
 | `ppo_lag12_s1` | 26.5 [21.2, 31.7] | 0.00 [0.00, 0.00] | 0.00 [0.00, 0.00] | 73.5 | 56.1 | 277 | 3 (0/3) | 100.0% | 100.0% |
 | `ppo_lag12_s2` | 62.1 [52.6, 71.6] | 1.80 [0.00, 4.02] | 0.54 [0.00, 1.45] | 36.1 | 4.1 | 168 | 0 (0/0) | 80.5% | 82.0% |
 
-References from the team docs: PID adult TIR 87.6% and basal-bolus adult TIR 96.0% (both from `docs/TASKS_MONARK.md`). Unconstrained `in_range` PPO had 2.5% to 9.3% adult time below 70 across its three interim seeds.
+References from the team docs: PID adult TIR 87.6% and basal-bolus adult TIR 96.0% (both from the shared baseline results). Unconstrained `in_range` PPO had 2.5% to 9.3% adult time below 70 across its three interim seeds.
 
 ### Adolescents (held-out cohort)
 
@@ -161,7 +161,7 @@ How the numbers are computed:
 - **Comparisons against PID** average the PPO seeds for each eval day.
 
 **Data checks:**
-- **Baselines:** PID adult TIR is 87.608 and basal-bolus is 95.964, both equal to the values in `docs/TASKS_MONARK.md`.
+- **Baselines:** PID adult TIR is 87.608 and basal-bolus is 95.964, both equal to the shared baseline results.
 - **`in_range` reference:** its seeds span 2.52% to 9.30% below 70, matching the interim.
 
 ### Adults

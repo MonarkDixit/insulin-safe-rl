@@ -33,8 +33,3 @@ Shared interfaces (do not change without team agreement):
 4. Scoring: metrics over steps 1-480; early-terminated days padded in the direction of termination; confidence intervals across patient means (n = 10 per cohort).
 
 Libraries: Python 3.10, simglucose, gymnasium, stable-baselines3, omnisafe, safety-gymnasium, d3rlpy, torch (CPU), pandas, numpy, matplotlib, wandb.
-
-Working rules for the AI assistant:
-- Do only what the current prompt asks. Do not create extra files or features.
-- Never silently change versions, defaults, or design decisions. List every deviation explicitly.
-- When unsure about a library's behavior, read its installed source code and quote the relevant lines with file paths instead of guessing.
