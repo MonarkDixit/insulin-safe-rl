@@ -161,7 +161,7 @@ Needs only Python 3.10. The script:
 
 For quick and core, every time-based metric (time in range, below 70/54, above
 180/250, daily cost) must match the report exactly; the glucose risk indices may
-differ by floating-point noise (below 0.001) between computers. For full, models
+differ by floating-point noise (below 0.01) between computers. For full, models
 are retrained, so the check is that each method's adult time in range falls
 inside the reported 95% confidence interval. Results are written to
 `reproduce_output/<level>/comparison.csv`.

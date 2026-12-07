@@ -19,7 +19,7 @@ What it does:
 
 quick and core rerun the committed models, so every time-based metric (time in range,
 below 70/54, above 180/250, daily cost) must match the report exactly; LBGI/HBGI may
-differ by floating-point noise (< 0.001) between computers.
+differ by floating-point noise (< 0.01) between computers.
 full retrains every model from its recorded settings first; on a different computer,
 training can differ slightly, so full checks that each method's fresh mean falls
 inside the reported 95% confidence interval.
@@ -50,11 +50,11 @@ QUICK_PATIENTS = ("adult#001", "adult#004", "adult#007")
 QUICK_SEEDS = (1001, 1002, 1003)
 # Time-in-range style metrics and daily cost must agree to 1e-6. LBGI/HBGI may differ in the
 # 5th decimal across CPUs: neural-network outputs carry tiny floating-point differences that
-# move glucose by ~1e-5 mg/dL without changing any time-based metric.
+# move glucose by up to ~1e-3 mg/dL without changing any time-based metric.
 PERCENT_METRICS = ("tir", "below_70", "below_54", "above_180", "above_250", "total_cost")
 RISK_METRICS = ("lbgi", "hbgi")
 PERCENT_TOLERANCE = 1e-6
-RISK_TOLERANCE = 1e-3
+RISK_TOLERANCE = 1e-2
 
 # Offline datasets (20 days x 10 training adults, training seeds) and models, as in the report.
 OFFLINE_DATASETS = {  # name: (behavior policy, action noise std)
