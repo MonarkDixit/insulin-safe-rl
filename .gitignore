@@ -42,3 +42,6 @@ runs/
 # Generated results (retain the directory placeholder)
 results/*
 !results/.gitkeep
+
+# Output of reproduce.py
+reproduce_output/

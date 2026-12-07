@@ -32,7 +32,7 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument(
         "--name",
         required=True,
-        help="Destination short name from CLAUDE.md.",
+        help="Destination short name (folder name under report_assets/methods/).",
     )
     parser.add_argument(
         "--run",

@@ -9,7 +9,7 @@ Writes:
     report_assets/figures/abhay/q2_tradeoff.png adults: TIR vs time below 70, budget lines at d = 12 and 19
     report_assets/figures/abhay/q2_cohorts.png  TIR and below 70 by cohort for in-range, fixed penalty 2, Lagrangian 12, PID
 
-Conventions (CLAUDE.md): metrics over steps 1 to 480 with directional crash padding (already applied in
+Conventions (PROJECT_CONTEXT.md): metrics over steps 1 to 480 with directional crash padding (already applied in
 day_metrics.csv); 95% CIs across the 10 patient means of a cohort (t distribution), lower bounds truncated
 at 0. Multi-seed settings average each patient over training seeds first, then take the CI across patients.
 """
