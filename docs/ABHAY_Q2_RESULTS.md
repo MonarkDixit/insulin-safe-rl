@@ -1,8 +1,8 @@
-# Q2 final runs: constraint vs penalty (preliminary)
+# Q2 final runs: constraint vs penalty
 
 Owner: Abhay. Date: 2026-11-29. Branch `abhay/q2-final`, created from `main` at `7a7b44e`.
 
-This report covers the final Q2 work: seeds 1 and 2 for the two key Q2 settings, their held-out evaluation, the OmniSafe benchmark, the exported report assets, and the full Q2 comparison including Monark's seed-0 runs and the baselines ([Full Q2 comparison](#full-q2-comparison-task-6-all-seeds)). All results are preliminary until the final report.
+This report covers the final Q2 work: seeds 1 and 2 for the two key Q2 settings, their held-out evaluation, the OmniSafe benchmark, the exported report assets, and the full Q2 comparison including Monark's seed-0 runs and the baselines ([Full Q2 comparison](#full-q2-comparison-task-6-all-seeds)).
 
 ## Q2 answer in brief (all seeds, adults unless noted)
 
@@ -141,7 +141,7 @@ Values are per-patient paired differences (`eval.stats.paired_comparison`) in pe
 
 The pooled rows are dominated by seed 1's collapse. With seed 2 alone, the Lagrangian costs 3.5 to 7.8 points of TIR with no significant change in time below 70. These are two seeds; seed 0 from Monark completes the set.
 
-## Observations (preliminary)
+## Observations
 
 1. **Both safety mechanisms cut adult hypoglycemia, at a large cost in time in range.** Excluding the collapsed `ppo_lag12_s1`, models are 17.7 to 30.5 points of adult TIR below PID. The penalty or multiplier makes the policy under-dose, and the `in_range` reward gives no extra signal for how high glucose goes, so time above 250 grows instead.
 2. **The Lagrangian does not remove seed sensitivity; it moves it.** With a fixed penalty of 2, adult time below 70 differs by 1.3 points between seeds 1 and 2. With the Lagrangian, adult TIR differs by 35.6 points between seeds, driven by the multiplier overshoot in seed 1. This bears directly on the Q2 question of whether the Lagrangian avoids hand-tuning. In this setup it trades tuning a penalty for tuning `lambda_lr`, and possibly `lambda_init` or a multiplier cap. Any such change would need training seeds only and is not part of this study.
