@@ -1,7 +1,7 @@
 # Project context (MSML 635 group project)
 
 Title: Safe and Offline Reinforcement Learning for Automated Insulin Dosing in Type 1 Diabetes
-Team: Monark Dixit (environment, baselines, reward study), Abhayraj Singh (PPO, PPO-Lagrangian, CPO via OmniSafe), Keegan Sanctis (evaluation harness, offline RL via d3rlpy, cross-cohort generalization)
+Team: Monark Dixit (environment, baselines, reward study), Abhayraj Singh (PPO with fixed penalty and Lagrangian in SB3, OmniSafe benchmark), Keegan Sanctis (evaluation harness, offline RL via d3rlpy, cross-cohort generalization)
 
 Simulator: simglucose (Python implementation of the 2008 UVA/Padova T1D simulator), 30 virtual patients: 10 children, 10 adolescents, 10 adults.
 
