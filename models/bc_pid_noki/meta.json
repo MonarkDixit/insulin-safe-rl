@@ -1,0 +1,74 @@
+{
+  "name": "bc_pid_noki",
+  "algo": "bc",
+  "dataset": "/Users/ksanctis_mac_air/Projects/insulin-safe-rl/runs/datasets/pid_noki.npz",
+  "dataset_meta": {
+    "name": "pid_noki",
+    "behavior_policy": "pid_noki",
+    "behavior_note": "locked PID with the integral gain set to 0 in code (kp, kd, target, cap unchanged)",
+    "noise_std": 0.0,
+    "patients": [
+      "adult#001",
+      "adult#002",
+      "adult#003",
+      "adult#004",
+      "adult#005",
+      "adult#006",
+      "adult#007",
+      "adult#008",
+      "adult#009",
+      "adult#010"
+    ],
+    "days_per_patient": 20,
+    "transitions": 96000,
+    "episodes": 200,
+    "early_terminations": {
+      "low": 0,
+      "high": 0
+    },
+    "training_seeds_min_max": [
+      17435687,
+      2145824591
+    ],
+    "eval_seeds_excluded": true,
+    "env_seeds": [
+      10000,
+      10001,
+      10002,
+      10003,
+      10004,
+      10005,
+      10006,
+      10007,
+      10008,
+      10009
+    ],
+    "env_reward_used_for_collection": "in_range",
+    "rewards_stored": [
+      "in_range",
+      "risk",
+      "asymmetric"
+    ],
+    "mean_in_range_reward": 0.8460312485694885,
+    "fraction_steps_below_70": 0.034458333333333334,
+    "action_stats": {
+      "mean": -0.34125006198883057,
+      "frac_at_minus1": 0.41548958333333336,
+      "frac_at_plus1": 0.015614583333333333
+    },
+    "git_commit": "9ce4a8cf78687c7f2926344d8d1305e103a27296",
+    "created": "2026-11-30T12:30:59",
+    "generation_seconds": 130.0
+  },
+  "reward": "(unused by BC)",
+  "reward_scale": 1.0,
+  "n_steps": 20000,
+  "batch_size": 256,
+  "seed": 0,
+  "torch_threads": 1,
+  "transitions": 96000,
+  "train_action_mae_on_dataset": 0.07876662909984589,
+  "train_seconds": 62.9,
+  "d3rlpy_version": "2.8.1",
+  "created": "2026-11-30T12:34:07"
+}
