@@ -67,6 +67,8 @@ LABELS = {
     "ppo_fp05": "PPO, fixed penalty 0.5",
     "ppo_fp2": "PPO, fixed penalty 2",
     "ppo_fp10": "PPO, fixed penalty 10",
+    "ppo_risk_fp02": "PPO, risk + penalty 0.2",
+    "ppo_risk_lag12": "PPO, risk + Lagrangian, d = 12",
     "ppo_risk_s1": "PPO, risk reward (seed 1)",
     "capped_basal_bolus": "Capped basal-bolus (behavior)",
     "pid_noki": "PID without integral (behavior)",
@@ -111,7 +113,7 @@ def group_of(family: str) -> str:
         return "Q3 offline behavior"
     if family.startswith(OFFLINE_PREFIXES):
         return "Q3 offline learned"
-    if family.startswith(("ppo_lag", "ppo_fp")):
+    if family.startswith(("ppo_lag", "ppo_fp", "ppo_risk_fp", "ppo_risk_lag")):
         return "Q2 safe RL"
     return "Q1 reward design"
 
@@ -376,6 +378,10 @@ def fig_tradeoff(fam_ci, families):
     def free(box):
         return all(box[2] < b[0] or box[0] > b[2] or box[3] < b[1] or box[1] > b[3] for b in placed)
 
+    # Reserve the marker positions so number labels never sit on top of another point.
+    for f, b70, tir, g in rows:
+        mx, my = ax.transData.transform((min(b70, x_cap - 0.15) if x_cap is not None else b70, tir))
+        placed.append((mx - 6, my - 6, mx + 6, my + 6))
     offsets = [(6, 5), (6, -12), (-16, 5), (-16, -12), (6, 15), (-16, 15), (6, -22), (-16, -22),
                (16, -4), (-26, -4), (6, 25), (-16, 25), (6, -32), (-16, -32)]
     for k, (f, b70, tir, g) in enumerate(rows, start=1):
