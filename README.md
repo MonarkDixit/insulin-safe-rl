@@ -4,6 +4,7 @@ MSML 635 (Reinforcement Learning) group project, University of Maryland.
 Group 4: Monark Dixit, Abhayraj Singh, Keegan Sanctis.
 
 Code: https://github.com/MonarkDixit/insulin-safe-rl
+Final report: [final_report.pdf](final_report.pdf)
 
 **To reproduce the reported results, run one command** (details in
 [Reproducing the results](#reproducing-the-results)):
@@ -105,6 +106,7 @@ models/          trained models behind the reported results (PPO and offline)
 demo_assets/     trained PPO model used by the live demo
 report_assets/   exported per-day results for every method, final tables and figures
 reproduce.py     one-command setup, inference and check against the reported results
+final_report.pdf the final project report
 docs/            design and experiment notes per team member
 ```
 
