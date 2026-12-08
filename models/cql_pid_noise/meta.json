@@ -1,0 +1,74 @@
+{
+  "name": "cql_pid_noise",
+  "algo": "cql",
+  "dataset": "/Users/ksanctis_mac_air/Projects/insulin-safe-rl/runs/datasets/pid_noise0.1.npz",
+  "dataset_meta": {
+    "name": "pid_noise0.1",
+    "behavior_policy": "pid",
+    "behavior_note": "locked PID baseline, exact in agent action space",
+    "noise_std": 0.1,
+    "patients": [
+      "adult#001",
+      "adult#002",
+      "adult#003",
+      "adult#004",
+      "adult#005",
+      "adult#006",
+      "adult#007",
+      "adult#008",
+      "adult#009",
+      "adult#010"
+    ],
+    "days_per_patient": 20,
+    "transitions": 96000,
+    "episodes": 200,
+    "early_terminations": {
+      "low": 0,
+      "high": 0
+    },
+    "training_seeds_min_max": [
+      17435687,
+      2145824591
+    ],
+    "eval_seeds_excluded": true,
+    "env_seeds": [
+      10000,
+      10001,
+      10002,
+      10003,
+      10004,
+      10005,
+      10006,
+      10007,
+      10008,
+      10009
+    ],
+    "env_reward_used_for_collection": "in_range",
+    "rewards_stored": [
+      "in_range",
+      "risk",
+      "asymmetric"
+    ],
+    "mean_in_range_reward": 0.8741875290870667,
+    "fraction_steps_below_70": 0.0286875,
+    "action_stats": {
+      "mean": -0.2919677197933197,
+      "frac_at_minus1": 0.20223958333333333,
+      "frac_at_plus1": 0.012552083333333333
+    },
+    "git_commit": "9ce4a8cf78687c7f2926344d8d1305e103a27296",
+    "created": "2026-11-30T12:33:02",
+    "generation_seconds": 122.1
+  },
+  "reward": "in_range",
+  "reward_scale": 1.0,
+  "n_steps": 20000,
+  "batch_size": 256,
+  "seed": 0,
+  "torch_threads": 4,
+  "transitions": 96000,
+  "train_action_mae_on_dataset": 0.20966166257858276,
+  "train_seconds": 520.2,
+  "d3rlpy_version": "2.8.1",
+  "created": "2026-11-30T12:54:24"
+}
